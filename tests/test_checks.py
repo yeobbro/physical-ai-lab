@@ -72,3 +72,10 @@ def test_length_zero_episode_fails_too_short():
 
 def test_checks_module_never_reads_labels():
     assert "labels" not in inspect.getsource(checks)
+
+
+def test_dimly_lit_object_is_still_seen_as_lifted(clean_episode):
+    bright = (clean_episode.images == (220, 20, 20)).all(axis=-1)
+    clean_episode.images[bright] = (90, 12, 14)  # the colour the simulator actually renders
+    report = check_episode(0, clean_episode, TH)
+    assert report.metrics["final_success_score"] > 0.4 and report.reasons == []

@@ -1,0 +1,7 @@
+# ACT baseline training budget, fixed in stage 0 (docs/decisions/stage0.md).
+# Measured on this machine (M1 Pro, MPS): ~4.7 steps/s at batch 8, so 50,000 steps is about 3 hours.
+steps: 50000
+batch_size: 8
+save_freq: 10000
+num_workers: 4
+device: mps

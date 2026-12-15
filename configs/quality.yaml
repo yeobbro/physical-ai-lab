@@ -1,0 +1,8 @@
+# Thresholds for the quality checks, set from the metric distributions of data/raw_v1.
+# data/holdout_v1 was not looked at while choosing these.
+length_low: 150
+length_high: 215
+max_still_steps: 20
+action_roughness: 0.01
+bad_frame_ratio: 0.02
+final_success_score: 0.05

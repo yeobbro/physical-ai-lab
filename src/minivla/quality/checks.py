@@ -122,7 +122,8 @@ def _median_red_row(frames: np.ndarray) -> float | None:
     rows = []
     for frame in frames:
         red, green, blue = (frame[..., c].astype(np.int16) for c in range(3))
-        mask = (red > 120) & (green < 90) & (blue < 90) & (red - green > 60)
+        # clearly redder than it is green or blue; brightness varies with lighting
+        mask = (red - green > 40) & (red - blue > 40)
         if mask.sum() >= 8:
             rows.append(np.nonzero(mask)[0].mean())
     return float(np.median(rows)) if rows else None
