@@ -111,3 +111,25 @@ def test_preflight_refuses_a_dataset_the_checkpoint_was_not_trained_on(tmp_path)
     other = _fake_dataset(tmp_path, "b")
     with pytest.raises(ValueError, match="trained on"):
         preflight(_fake_checkpoint(tmp_path, trained_on), other, "r1", runs_dir=tmp_path / "runs")
+
+
+def test_policy_type_reads_the_checkpoint_config(tmp_path):
+    from minivla.evaluate import policy_type
+
+    (tmp_path / "config.json").write_text('{"type": "smolvla"}')
+    assert policy_type(tmp_path) == "smolvla"
+
+
+def test_load_policy_refuses_an_unknown_policy_type(tmp_path):
+    from minivla.evaluate import load_policy
+
+    (tmp_path / "config.json").write_text('{"type": "diffusion"}')
+    with pytest.raises(ValueError, match="diffusion"):
+        load_policy(tmp_path)
+
+
+def test_load_policy_refuses_a_folder_that_is_not_a_checkpoint(tmp_path):
+    from minivla.evaluate import load_policy
+
+    with pytest.raises(FileNotFoundError, match="config.json"):
+        load_policy(tmp_path)

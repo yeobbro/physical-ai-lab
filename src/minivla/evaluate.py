@@ -91,21 +91,47 @@ def evaluate(
     return EvalResult(successes, n_episodes, successes / n_episodes, low, high)
 
 
-class ActPolicy:
-    """A trained LeRobot ACT checkpoint behind the `policy_fn` interface."""
+_POLICY_CLASSES = {
+    "act": ("lerobot.policies.act.modeling_act", "ACTPolicy"),
+    "smolvla": ("lerobot.policies.smolvla.modeling_smolvla", "SmolVLAPolicy"),
+}
+
+
+def policy_type(checkpoint: Path) -> str:
+    """Which kind of model a checkpoint folder holds, from its config.json."""
+    config = Path(checkpoint) / "config.json"
+    if not config.exists():
+        raise FileNotFoundError(f"{checkpoint} is not a checkpoint (no config.json)")
+    return json.loads(config.read_text()).get("type", "unknown")
+
+
+class TrainedPolicy:
+    """A trained LeRobot checkpoint (ACT or SmolVLA) behind the `policy_fn` interface.
+
+    Observations go in under the dataset's own names; the preprocessor saved with
+    the checkpoint does any renaming the model needs.
+    """
 
     def __init__(self, checkpoint: Path, task: str, n_action_steps: int | None = None):
+        kind = policy_type(checkpoint)
+        if kind not in _POLICY_CLASSES:
+            raise ValueError(f"cannot evaluate a {kind!r} checkpoint; supported: {', '.join(_POLICY_CLASSES)}")
+        import importlib
+
         import torch
-        from lerobot.policies.act.modeling_act import ACTPolicy
         from lerobot.policies.factory import make_pre_post_processors
 
+        from minivla.dataset_io import IMAGE_KEY
+
+        module, name = _POLICY_CLASSES[kind]
         self._torch = torch
-        self.policy = ACTPolicy.from_pretrained(str(checkpoint))
+        self.kind = kind
+        self.policy = getattr(importlib.import_module(module), name).from_pretrained(str(checkpoint))
         if n_action_steps is not None:
             self.policy.config.n_action_steps = n_action_steps
         self.policy.eval()
         self.pre, self.post = make_pre_post_processors(self.policy.config, pretrained_path=str(checkpoint))
-        self.image_key = next(key for key in self.policy.config.input_features if key.startswith("observation.images."))
+        self.image_key = IMAGE_KEY
         self.task = task
 
     def reset(self, env) -> None:
@@ -123,10 +149,10 @@ class ActPolicy:
         return action.squeeze(0).cpu().numpy().astype(np.float32)
 
 
-def load_act_policy(checkpoint: Path, n_action_steps: int | None = None) -> ActPolicy:
+def load_policy(checkpoint: Path, n_action_steps: int | None = None) -> TrainedPolicy:
     from minivla.generate import TASK
 
-    return ActPolicy(Path(checkpoint), task=TASK, n_action_steps=n_action_steps)
+    return TrainedPolicy(Path(checkpoint), task=TASK, n_action_steps=n_action_steps)
 
 
 def preflight(checkpoint: Path, data: Path, run_id: str, runs_dir: Path | None = None) -> dict:
@@ -170,11 +196,11 @@ def main(argv: list[str] | None = None) -> None:
         training = preflight(args.checkpoint, args.data, args.run_id)
     except (FileExistsError, FileNotFoundError, ValueError) as error:
         parser.error(str(error))
-    policy = load_act_policy(args.checkpoint, args.n_action_steps)
+    policy = load_policy(args.checkpoint, args.n_action_steps)
     if args.videos:
         evaluate(policy, args.videos, args.seed, MAX_STEPS, args.cube_range, video_dir=Path("outputs") / args.run_id / "eval_videos")
     result = evaluate(policy, args.n, args.seed, MAX_STEPS, args.cube_range)
-    config = {"checkpoint": str(args.checkpoint), "n": args.n, "seed": args.seed, "cube_range": args.cube_range, "n_action_steps": args.n_action_steps, "training": training}
+    config = {"checkpoint": str(args.checkpoint), "n": args.n, "seed": args.seed, "cube_range": args.cube_range, "n_action_steps": args.n_action_steps, "policy_type": policy.kind, "training": training}
     path = record_run(args.run_id, "eval", config, args.data, asdict(result))
     print(json.dumps(asdict(result), indent=2))
     print(f"recorded {path}")
