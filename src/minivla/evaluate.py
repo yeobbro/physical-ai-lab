@@ -1,0 +1,158 @@
+"""Measure how often a policy completes the task in simulation.
+
+    python -m minivla.evaluate --checkpoint outputs/act_clean200/checkpoints/last/pretrained_model \
+        --data data/clean_v1 --n 100 --seed 100000 --run-id act_clean200
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import imageio
+import numpy as np
+
+from minivla.env import FPS, MAX_STEPS, make_env
+
+HOLD_STEPS = 10  # the object must stay lifted this many control steps to count
+EVAL_SEED_FLOOR = 100_000  # demo generation uses env seeds below this
+
+
+@dataclass
+class EvalResult:
+    successes: int
+    n: int
+    rate: float
+    ci_low: float
+    ci_high: float
+
+
+def wilson_interval(k: int, n: int) -> tuple[float, float]:
+    """95% confidence interval for a success rate of k out of n (Wilson score)."""
+    if n <= 0:
+        raise ValueError("n must be at least 1")
+    if not 0 <= k <= n:
+        raise ValueError("k must be between 0 and n")
+    z = 1.96
+    p = k / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    low = 0.0 if k == 0 else max(0.0, centre - half)
+    high = 1.0 if k == n else min(1.0, centre + half)
+    return low, high
+
+
+def evaluate(
+    policy_fn: Callable[[dict], np.ndarray],
+    n_episodes: int,
+    seed: int,
+    max_steps: int,
+    cube_range: float = 1.0,
+    video_dir: Path | None = None,
+) -> EvalResult:
+    """Run `n_episodes` episodes with env seeds seed, seed+1, ...
+
+    `policy_fn(obs) -> action`. If it has a `reset(env)` method, that is called at
+    the start of every episode. An episode succeeds when the object stays lifted
+    for HOLD_STEPS consecutive steps.
+    """
+    successes = 0
+    for i in range(n_episodes):
+        env = make_env(seed=seed + i, cube_range=cube_range)
+        try:
+            obs, _ = env.reset()
+            if hasattr(policy_fn, "reset"):
+                policy_fn.reset(env)
+            frames = [obs["image"]]
+            held = 0
+            success = False
+            for _ in range(max_steps):
+                obs, _, terminated, truncated, info = env.step(policy_fn(obs))
+                frames.append(obs["image"])
+                held = held + 1 if info["is_success"] else 0
+                if held >= HOLD_STEPS:
+                    success = True
+                    break
+                if terminated or truncated:
+                    break
+        finally:
+            env.close()
+        successes += success
+        if video_dir is not None:
+            video_dir = Path(video_dir)
+            video_dir.mkdir(parents=True, exist_ok=True)
+            name = f"episode_{i:03d}_{'success' if success else 'fail'}.mp4"
+            imageio.mimsave(video_dir / name, frames, fps=FPS, macro_block_size=1, pixelformat="yuv420p")
+    low, high = wilson_interval(successes, n_episodes)
+    return EvalResult(successes, n_episodes, successes / n_episodes, low, high)
+
+
+class ActPolicy:
+    """A trained LeRobot ACT checkpoint behind the `policy_fn` interface."""
+
+    def __init__(self, checkpoint: Path, task: str, n_action_steps: int | None = None):
+        import torch
+        from lerobot.policies.act.modeling_act import ACTPolicy
+        from lerobot.policies.factory import make_pre_post_processors
+
+        self._torch = torch
+        self.policy = ACTPolicy.from_pretrained(str(checkpoint))
+        if n_action_steps is not None:
+            self.policy.config.n_action_steps = n_action_steps
+        self.policy.eval()
+        self.pre, self.post = make_pre_post_processors(self.policy.config, pretrained_path=str(checkpoint))
+        self.image_key = next(key for key in self.policy.config.input_features if key.startswith("observation.images."))
+        self.task = task
+
+    def reset(self, env) -> None:
+        self.policy.reset()
+
+    def __call__(self, obs: dict) -> np.ndarray:
+        torch = self._torch
+        batch = {
+            self.image_key: torch.from_numpy(obs["image"]).permute(2, 0, 1).float() / 255.0,
+            "observation.state": torch.from_numpy(obs["state"]),
+            "task": self.task,
+        }
+        with torch.no_grad():
+            action = self.post(self.policy.select_action(self.pre(batch)))
+        return action.squeeze(0).cpu().numpy().astype(np.float32)
+
+
+def load_act_policy(checkpoint: Path, n_action_steps: int | None = None) -> ActPolicy:
+    from minivla.generate import TASK
+
+    return ActPolicy(Path(checkpoint), task=TASK, n_action_steps=n_action_steps)
+
+
+def main(argv: list[str] | None = None) -> None:
+    from minivla.runs import record_run
+
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--data", type=Path, required=True, help="the dataset the checkpoint was trained on (recorded, not read)")
+    parser.add_argument("--n", type=int, default=100)
+    parser.add_argument("--seed", type=int, default=EVAL_SEED_FLOOR)
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--cube-range", type=float, default=1.0)
+    parser.add_argument("--n-action-steps", type=int, default=None)
+    parser.add_argument("--videos", type=int, default=0, help="also save videos of the first N episodes")
+    args = parser.parse_args(argv)
+    if args.seed < EVAL_SEED_FLOOR:
+        parser.error(f"--seed must be at least {EVAL_SEED_FLOOR} so evaluation never reuses a training scene")
+    policy = load_act_policy(args.checkpoint, args.n_action_steps)
+    if args.videos:
+        evaluate(policy, args.videos, args.seed, MAX_STEPS, args.cube_range, video_dir=Path("outputs") / args.run_id / "eval_videos")
+    result = evaluate(policy, args.n, args.seed, MAX_STEPS, args.cube_range)
+    config = {"checkpoint": str(args.checkpoint), "n": args.n, "seed": args.seed, "cube_range": args.cube_range, "n_action_steps": args.n_action_steps}
+    path = record_run(args.run_id, "eval", config, args.data, asdict(result))
+    print(json.dumps(asdict(result), indent=2))
+    print(f"recorded {path}")
+
+
+if __name__ == "__main__":
+    main()
