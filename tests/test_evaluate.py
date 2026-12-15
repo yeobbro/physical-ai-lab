@@ -59,3 +59,55 @@ def test_policy_that_never_moves_scores_zero():
 def test_evaluate_saves_one_video_per_episode(tmp_path):
     evaluate(lambda obs: HOME.astype(np.float32), n_episodes=2, seed=100000, max_steps=10, video_dir=tmp_path)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["episode_000_fail.mp4", "episode_001_fail.mp4"]
+
+
+def _fake_checkpoint(tmp_path, trained_on):
+    import json
+
+    checkpoint = tmp_path / "ckpt"
+    checkpoint.mkdir()
+    config = {"dataset": {"root": str(trained_on)}, "steps": 50000, "batch_size": 8, "seed": 1000}
+    (checkpoint / "train_config.json").write_text(json.dumps(config))
+    return checkpoint
+
+
+def _fake_dataset(tmp_path, name):
+    root = tmp_path / name
+    (root / "meta").mkdir(parents=True)
+    (root / "meta" / "info.json").write_text('{"total_episodes": 3}')
+    return root
+
+
+def test_preflight_returns_the_training_settings(tmp_path):
+    from minivla.evaluate import preflight
+
+    data = _fake_dataset(tmp_path, "d")
+    training = preflight(_fake_checkpoint(tmp_path, data), data, "r1", runs_dir=tmp_path / "runs")
+    assert training == {"steps": 50000, "batch_size": 8, "seed": 1000}
+
+
+def test_preflight_refuses_a_run_id_that_is_already_recorded(tmp_path):
+    from minivla.evaluate import preflight
+
+    data = _fake_dataset(tmp_path, "d")
+    (tmp_path / "runs" / "r1").mkdir(parents=True)
+    (tmp_path / "runs" / "r1" / "run.json").write_text("{}")
+    with pytest.raises(FileExistsError):
+        preflight(_fake_checkpoint(tmp_path, data), data, "r1", runs_dir=tmp_path / "runs")
+
+
+def test_preflight_refuses_a_dataset_that_is_not_there(tmp_path):
+    from minivla.evaluate import preflight
+
+    missing = tmp_path / "nope"
+    with pytest.raises(FileNotFoundError):
+        preflight(_fake_checkpoint(tmp_path, missing), missing, "r1", runs_dir=tmp_path / "runs")
+
+
+def test_preflight_refuses_a_dataset_the_checkpoint_was_not_trained_on(tmp_path):
+    from minivla.evaluate import preflight
+
+    trained_on = _fake_dataset(tmp_path, "a")
+    other = _fake_dataset(tmp_path, "b")
+    with pytest.raises(ValueError, match="trained on"):
+        preflight(_fake_checkpoint(tmp_path, trained_on), other, "r1", runs_dir=tmp_path / "runs")

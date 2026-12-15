@@ -88,7 +88,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--score", action="store_true", help="compare verdicts with the generator's ground truth")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     args = parser.parse_args(argv)
-    th = Thresholds.from_yaml(args.config) if args.config.exists() else Thresholds()
+    if not args.config.exists():
+        sys.exit(f"error: thresholds file {args.config} not found; refusing to fall back to other thresholds")
+    th = Thresholds.from_yaml(args.config)
     reports = run_checks(args.data, th)
     passed = sum(report.passed for report in reports)
     print(f"checked {len(reports)} episodes: {passed} passed, {len(reports) - passed} rejected")

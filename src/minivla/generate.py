@@ -25,6 +25,7 @@ from minivla.expert import ScriptedExpert, rollout
 TASK = "pick up the red cylinder"
 LABELS_FILE = "labels.jsonl"
 _SEEDS_PER_RUN = 10_000  # env seeds for run `seed` are seed*10000 ... seed*10000+9999
+_EVAL_SEED_FLOOR = 100_000  # evaluation scenes start here (minivla.evaluate.EVAL_SEED_FLOOR)
 
 
 def _run_expert(env_seed: int, cube_range: float, offset: np.ndarray | None) -> tuple[Episode, bool]:
@@ -81,6 +82,8 @@ def generate(out: Path, n: int, defect_ratio: float, seed: int, cube_range: floa
         raise FileExistsError(f"{out} already exists; choose a new --out so datasets never get mixed")
     if n <= 0:
         raise ValueError("--n must be at least 1")
+    if not 0 <= seed < _EVAL_SEED_FLOOR // _SEEDS_PER_RUN:
+        raise ValueError(f"--seed must be 0..{_EVAL_SEED_FLOOR // _SEEDS_PER_RUN - 1}; larger seeds would reuse the evaluation scenes")
     if not 0.0 <= defect_ratio <= 1.0:
         raise ValueError("--defect-ratio must be between 0 and 1")
     plan = plan_defects(n, defect_ratio, np.random.default_rng(seed))

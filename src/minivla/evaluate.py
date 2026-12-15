@@ -129,12 +129,34 @@ def load_act_policy(checkpoint: Path, n_action_steps: int | None = None) -> ActP
     return ActPolicy(Path(checkpoint), task=TASK, n_action_steps=n_action_steps)
 
 
+def preflight(checkpoint: Path, data: Path, run_id: str, runs_dir: Path | None = None) -> dict:
+    """Everything that would make the record wrong, checked before the rollouts.
+
+    Returns the training settings stored with the checkpoint, to go in the record.
+    """
+    from minivla.runs import RUNS_DIR
+
+    record = Path(runs_dir or RUNS_DIR) / run_id / "run.json"
+    if record.exists():
+        raise FileExistsError(f"run {run_id!r} is already recorded at {record}; pick a new --run-id")
+    if not (Path(data) / "meta" / "info.json").exists():
+        raise FileNotFoundError(f"{data} is not a dataset (no meta/info.json)")
+    train_config = Path(checkpoint) / "train_config.json"
+    if not train_config.exists():
+        return {}
+    trained = json.loads(train_config.read_text())
+    trained_on = (trained.get("dataset") or {}).get("root")
+    if trained_on and Path(trained_on).resolve() != Path(data).resolve():
+        raise ValueError(f"the checkpoint was trained on {trained_on}, not {data}")
+    return {key: trained.get(key) for key in ("steps", "batch_size", "seed")}
+
+
 def main(argv: list[str] | None = None) -> None:
     from minivla.runs import record_run
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument("--data", type=Path, required=True, help="the dataset the checkpoint was trained on (recorded, not read)")
+    parser.add_argument("--data", type=Path, required=True, help="the dataset the checkpoint was trained on (checked against the checkpoint, then recorded)")
     parser.add_argument("--n", type=int, default=100)
     parser.add_argument("--seed", type=int, default=EVAL_SEED_FLOOR)
     parser.add_argument("--run-id", required=True)
@@ -144,11 +166,15 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.seed < EVAL_SEED_FLOOR:
         parser.error(f"--seed must be at least {EVAL_SEED_FLOOR} so evaluation never reuses a training scene")
+    try:
+        training = preflight(args.checkpoint, args.data, args.run_id)
+    except (FileExistsError, FileNotFoundError, ValueError) as error:
+        parser.error(str(error))
     policy = load_act_policy(args.checkpoint, args.n_action_steps)
     if args.videos:
         evaluate(policy, args.videos, args.seed, MAX_STEPS, args.cube_range, video_dir=Path("outputs") / args.run_id / "eval_videos")
     result = evaluate(policy, args.n, args.seed, MAX_STEPS, args.cube_range)
-    config = {"checkpoint": str(args.checkpoint), "n": args.n, "seed": args.seed, "cube_range": args.cube_range, "n_action_steps": args.n_action_steps}
+    config = {"checkpoint": str(args.checkpoint), "n": args.n, "seed": args.seed, "cube_range": args.cube_range, "n_action_steps": args.n_action_steps, "training": training}
     path = record_run(args.run_id, "eval", config, args.data, asdict(result))
     print(json.dumps(asdict(result), indent=2))
     print(f"recorded {path}")

@@ -64,3 +64,8 @@ def test_generate_refuses_existing_output_dir(tmp_path):
         main(["--out", str(out), "--n", "2", "--defect-ratio", "0", "--seed", "0"])
     assert (out / "keep.txt").read_text() == "mine"
     assert sorted(p.name for p in out.iterdir()) == ["keep.txt"]
+
+
+def test_generate_refuses_seeds_that_reach_the_evaluation_scenes(tmp_path):
+    with pytest.raises(ValueError, match="evaluation"):
+        generate(tmp_path / "d", n=1, defect_ratio=0.0, seed=10)

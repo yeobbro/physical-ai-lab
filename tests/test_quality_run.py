@@ -70,3 +70,11 @@ def test_write_cleaned_keeps_only_passing_episodes(small_dataset, tmp_path):
     kept = write_cleaned(small_dataset, tmp_path / "cleaned", {0: True, 1: False, 2: True})
     assert kept == 2
     assert len(list(read_episodes(tmp_path / "cleaned"))) == 2
+
+
+def test_cli_refuses_a_config_path_that_does_not_exist(tmp_path):
+    from minivla.quality.run import main
+
+    with pytest.raises(SystemExit) as error:
+        main(["--data", str(tmp_path), "--config", str(tmp_path / "typo.yaml")])
+    assert "typo.yaml" in str(error.value)

@@ -14,7 +14,7 @@ Same model (ACT), same training settings, 100 evaluation rollouts each on unseen
 | raw (30% defective) | 200 | 10/100 | 5.5% – 17.4% |
 | raw, filtered by the quality checker | 140 | 88/100 | 80.2% – 93.0% |
 
-The quality checker never sees simulator ground truth, only the recorded video and joint values. On held-out data it caught 30/30 defective episodes with 0/70 false alarms. The planted defects are clearer than real ones; see the stage notes for what these numbers do and do not show.
+The quality checker never sees simulator ground truth, only the recorded video and joint values. On held-out data it caught 30/30 defective episodes with 0/70 false alarms. The thresholds were tuned on the same raw set that was then filtered, where the checker removed all 60 defective episodes, so the third row is the perfect-filter case. The planted defects are clearer than real ones; see the stage notes for what these numbers do and do not show.
 
 ## Stage notes (Korean)
 
