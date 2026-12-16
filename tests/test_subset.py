@@ -18,7 +18,7 @@ def test_take_first_keeps_the_first_n_episodes_in_order(small_dataset, tmp_path)
     kept = list(read_episodes(tmp_path / "s"))
     original = list(read_episodes(small_dataset))
     assert len(kept) == 2
-    assert np.array_equal(kept[1].actions, original[1].actions)
+    assert np.array_equal(kept[1][1].actions, original[1][1].actions)
 
 
 def test_take_first_refuses_zero_or_more_than_exists(small_dataset, tmp_path):
