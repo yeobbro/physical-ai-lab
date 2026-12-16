@@ -172,7 +172,12 @@ def preflight(checkpoint: Path, data: Path, run_id: str, runs_dir: Path | None =
         return {}
     trained = json.loads(train_config.read_text())
     trained_on = (trained.get("dataset") or {}).get("root")
-    if trained_on and Path(trained_on).resolve() != Path(data).resolve():
+    # A checkpoint trained on another machine (Colab) names a path that is not here;
+    # then only the dataset's folder name can be compared.
+    same = Path(trained_on).resolve() == Path(data).resolve() if trained_on and Path(trained_on).exists() else (
+        not trained_on or Path(trained_on).name == Path(data).resolve().name
+    )
+    if not same:
         raise ValueError(f"the checkpoint was trained on {trained_on}, not {data}")
     return {key: trained.get(key) for key in ("steps", "batch_size", "seed")}
 

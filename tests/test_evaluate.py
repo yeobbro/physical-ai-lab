@@ -133,3 +133,19 @@ def test_load_policy_refuses_a_folder_that_is_not_a_checkpoint(tmp_path):
 
     with pytest.raises(FileNotFoundError, match="config.json"):
         load_policy(tmp_path)
+
+
+def test_preflight_accepts_a_checkpoint_trained_elsewhere_on_a_dataset_of_the_same_name(tmp_path):
+    from minivla.evaluate import preflight
+
+    data = _fake_dataset(tmp_path, "a")
+    checkpoint = _fake_checkpoint(tmp_path, "/content/data/a")
+    assert preflight(checkpoint, data, "r1", runs_dir=tmp_path / "runs")["steps"] == 50000
+
+
+def test_preflight_refuses_a_checkpoint_trained_elsewhere_on_another_dataset(tmp_path):
+    from minivla.evaluate import preflight
+
+    data = _fake_dataset(tmp_path, "b")
+    with pytest.raises(ValueError, match="trained on"):
+        preflight(_fake_checkpoint(tmp_path, "/content/data/a"), data, "r1", runs_dir=tmp_path / "runs")
