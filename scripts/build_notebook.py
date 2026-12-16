@@ -63,7 +63,7 @@ if resumed_from is None:
         f"--dataset.root={DATA}",
         "--policy.path=lerobot/smolvla_base",
         "--policy.device=cuda",
-        "--policy.empty_cameras=2",
+        "--policy.empty_cameras=0",
         "--policy.push_to_hub=false",
         "--trackio.push_to_hub=false",
         '--rename_map={"observation.images.front": "observation.images.camera1"}',

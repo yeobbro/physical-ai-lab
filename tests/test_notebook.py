@@ -17,7 +17,7 @@ def test_notebook_never_uploads_and_maps_the_camera():
         "--policy.push_to_hub=false",
         "--trackio.push_to_hub=false",
         "observation.images.camera1",
-        "--policy.empty_cameras=2",
+        "--policy.empty_cameras=0",
         "lerobot[smolvla,dataset,training]==0.7.1",
         "--resume=true",
     ):
@@ -29,7 +29,7 @@ def test_notebook_never_uploads_and_maps_the_camera():
 def test_notebook_training_flags_match_the_local_script():
     code = "\n".join(code_cells())
     script = (REPO / "scripts" / "train_smolvla.sh").read_text()
-    for flag in ("--policy.path=lerobot/smolvla_base", "--policy.empty_cameras=2", '{"observation.images.front": "observation.images.camera1"}'):
+    for flag in ("--policy.path=lerobot/smolvla_base", "--policy.empty_cameras=0", '{"observation.images.front": "observation.images.camera1"}'):
         assert flag in code and flag in script, flag
 
 

@@ -3,7 +3,7 @@
 #   scripts/train_smolvla.sh <dataset_root> <run_id> [steps] [batch] [device]
 # Results go to outputs/<run_id>/. Nothing is uploaded anywhere.
 # Our single camera is given the first of the three camera names the base
-# model expects; the other two are left out (configs/smolvla.yaml: empty_cameras).
+# model expects; the other two are left out (dummy cameras only slow training down).
 set -euo pipefail
 DATA="${1:?dataset root, e.g. data/clean_v1}"
 RUN_ID="${2:?run id, e.g. smolvla_clean200}"
@@ -20,7 +20,7 @@ uv run lerobot-train \
   --dataset.root="$DATA" \
   --policy.path=lerobot/smolvla_base \
   --policy.device="$DEVICE" \
-  --policy.empty_cameras="$(read_cfg empty_cameras)" \
+  --policy.empty_cameras=0 \
   --policy.push_to_hub=false \
   --trackio.push_to_hub=false \
   --rename_map='{"observation.images.front": "observation.images.camera1"}' \

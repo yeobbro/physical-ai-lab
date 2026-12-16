@@ -8,7 +8,7 @@
 |---|---|
 | `--policy.path=lerobot/smolvla_base` | 사전학습 가중치에서 시작 |
 | `--rename_map='{"observation.images.front": "observation.images.camera1"}'` | 사전학습 모델은 카메라 이름 camera1~3을 기대한다. 우리 카메라 하나를 첫 자리에 넣는다 |
-| `--policy.empty_cameras=2` | 나머지 두 자리는 "없음"으로 선언 |
+| `--policy.empty_cameras=0` | 나머지 두 자리는 비워 둠(아래 "빈 카메라 설정 변경" 참고) |
 | `--policy.push_to_hub=false --trackio.push_to_hub=false` | 어디에도 올리지 않는다 |
 
 ## 검증 결과
@@ -34,7 +34,7 @@
 - Mac(M1 Pro, MPS, 배치 8) 실측: 빈 카메라 2개 → 스텝당 4.5초, 빈 카메라 0개 → 스텝당 1.85초.
 - 빈 카메라는 정보가 없는 화면인데도 계산량만 3배 가까이 늘리므로 `empty_cameras=0`으로 바꿨다.
 - 이 설정으로 만든 체크포인트가 평가기에서 정상적으로 도는 것을 확인했다(선택용 seed 200000, 2회).
-- Colab 노트북은 쓰지 않기로 해서 예전 값(2) 그대로 두었다. 쓰게 되면 같이 바꿔야 한다.
+- Colab 노트북도 같은 값(0)으로 맞췄다(테스트가 두 곳이 같은지 확인한다).
 
 ## 실제 학습량 (무료 경로)
 
