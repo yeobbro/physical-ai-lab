@@ -1,6 +1,6 @@
 # physical-ai-lab
 
-A small end-to-end robot-learning loop in simulation: generate demonstrations, check their quality, train a policy, evaluate it. Everything runs on a Mac (Apple Silicon); no robot hardware, no cloud, nothing uploaded.
+A small end-to-end robot-learning loop in simulation: generate demonstrations, check their quality, train a policy, evaluate it. Everything runs on a Mac (Apple Silicon); no robot hardware, nothing uploaded. No cloud was used for the results here (a Colab notebook is included but unused).
 
 Task: an SO-101 arm picks up a red cylinder in MuJoCo.
 
@@ -18,7 +18,7 @@ The quality checker never sees simulator ground truth, only the recorded video a
 
 ### ACT vs. fine-tuned SmolVLA
 
-Same 100 evaluation positions. SmolVLA was fine-tuned on the Mac for 30,000 steps at batch 8, which is about 19% of the officially recommended amount (20,000 steps at batch 64); ACT got its full budget. So this compares what one laptop can do overnight, not the two architectures at their best.
+Same 100 evaluation positions. SmolVLA was fine-tuned on the Mac for 30,000 steps at batch 8, which is about 19% of the officially recommended amount (20,000 steps at batch 64); ACT got the budget fixed in stage 3 (50,000 steps at batch 8). So this compares what one laptop can do overnight, not the two architectures at their best.
 
 | model | demonstrations | success | 95% interval |
 |---|---|---|---|

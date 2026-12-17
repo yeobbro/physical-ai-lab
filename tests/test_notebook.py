@@ -43,3 +43,12 @@ def test_committed_notebook_is_what_the_builder_produces():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert NOTEBOOK.read_text() == module.build()
+
+
+def test_both_training_scripts_keep_everything_local():
+    for name in ("train_smolvla.sh", "train_act.sh"):
+        lines = (REPO / "scripts" / name).read_text().splitlines()
+        script = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+        for flag in ("--policy.push_to_hub=false", "--trackio.push_to_hub=false"):
+            assert flag in script, f"{name}: {flag}"
+        assert "push_to_hub=true" not in script, name

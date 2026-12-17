@@ -83,7 +83,7 @@ def test_preflight_returns_the_training_settings(tmp_path):
 
     data = _fake_dataset(tmp_path, "d")
     training = preflight(_fake_checkpoint(tmp_path, data), data, "r1", runs_dir=tmp_path / "runs")
-    assert training == {"steps": 50000, "batch_size": 8, "seed": 1000}
+    assert training == {"steps": 50000, "batch_size": 8, "seed": 1000, "checkpoint_step": None}
 
 
 def test_preflight_refuses_a_run_id_that_is_already_recorded(tmp_path):
@@ -149,3 +149,46 @@ def test_preflight_refuses_a_checkpoint_trained_elsewhere_on_another_dataset(tmp
     data = _fake_dataset(tmp_path, "b")
     with pytest.raises(ValueError, match="trained on"):
         preflight(_fake_checkpoint(tmp_path, "/content/data/a"), data, "r1", runs_dir=tmp_path / "runs")
+
+
+def test_preflight_records_the_step_of_the_checkpoint_being_evaluated(tmp_path):
+    from minivla.evaluate import preflight
+
+    data = _fake_dataset(tmp_path, "d")
+    checkpoint = tmp_path / "010000" / "pretrained_model"
+    checkpoint.mkdir(parents=True)
+    (checkpoint / "train_config.json").write_text('{"dataset": {"root": "%s"}, "steps": 30000, "batch_size": 8, "seed": 1000}' % data)
+    (tmp_path / "010000" / "training_state").mkdir()
+    (tmp_path / "010000" / "training_state" / "training_step.json").write_text('{"step": 10000}')
+    training = preflight(checkpoint, data, "r1", runs_dir=tmp_path / "runs")
+    assert training["steps"] == 30000
+    assert training["checkpoint_step"] == 10000
+
+
+def test_evaluate_seeds_the_policy_with_each_episodes_seed():
+    class Still:
+        def __init__(self):
+            self.seeds = []
+
+        def seed(self, value):
+            self.seeds.append(value)
+
+        def __call__(self, obs):
+            return HOME.astype(np.float32)
+
+    policy = Still()
+    evaluate(policy, n_episodes=3, seed=200000, max_steps=2)
+    assert policy.seeds == [200000, 200001, 200002]
+
+
+def test_trained_policy_seed_makes_its_random_draws_repeatable():
+    import torch
+
+    from minivla.evaluate import TrainedPolicy
+
+    policy = object.__new__(TrainedPolicy)
+    policy._torch = torch
+    policy.seed(7)
+    first = torch.rand(3)
+    policy.seed(7)
+    assert torch.equal(first, torch.rand(3))

@@ -57,7 +57,9 @@ def evaluate(
     """Run `n_episodes` episodes with env seeds seed, seed+1, ...
 
     `policy_fn(obs) -> action`. If it has a `reset(env)` method, that is called at
-    the start of every episode. An episode succeeds when the object stays lifted
+    the start of every episode; if it has a `seed(value)` method, that is called
+    first with the episode's env seed, so a policy that draws random numbers
+    gives the same episode again on a re-run. An episode succeeds when the object stays lifted
     for HOLD_STEPS consecutive steps.
     """
     successes = 0
@@ -65,6 +67,8 @@ def evaluate(
         env = make_env(seed=seed + i, cube_range=cube_range)
         try:
             obs, _ = env.reset()
+            if hasattr(policy_fn, "seed"):
+                policy_fn.seed(seed + i)
             if hasattr(policy_fn, "reset"):
                 policy_fn.reset(env)
             frames = [obs["image"]]
@@ -134,6 +138,10 @@ class TrainedPolicy:
         self.image_key = IMAGE_KEY
         self.task = task
 
+    def seed(self, value: int) -> None:
+        """SmolVLA starts every action chunk from random noise; fix it per episode."""
+        self._torch.manual_seed(value)
+
     def reset(self, env) -> None:
         self.policy.reset()
 
@@ -179,7 +187,11 @@ def preflight(checkpoint: Path, data: Path, run_id: str, runs_dir: Path | None =
     )
     if not same:
         raise ValueError(f"the checkpoint was trained on {trained_on}, not {data}")
-    return {key: trained.get(key) for key in ("steps", "batch_size", "seed")}
+    settings = {key: trained.get(key) for key in ("steps", "batch_size", "seed")}
+    # "steps" is the planned total; the checkpoint itself may be an earlier save.
+    step_file = Path(checkpoint).resolve().parent / "training_state" / "training_step.json"
+    settings["checkpoint_step"] = json.loads(step_file.read_text()).get("step") if step_file.exists() else None
+    return settings
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -205,7 +217,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.videos:
         evaluate(policy, args.videos, args.seed, MAX_STEPS, args.cube_range, video_dir=Path("outputs") / args.run_id / "eval_videos")
     result = evaluate(policy, args.n, args.seed, MAX_STEPS, args.cube_range)
-    config = {"checkpoint": str(args.checkpoint), "n": args.n, "seed": args.seed, "cube_range": args.cube_range, "n_action_steps": args.n_action_steps, "policy_type": policy.kind, "training": training}
+    config = {"checkpoint": str(args.checkpoint), "n": args.n, "seed": args.seed, "cube_range": args.cube_range, "n_action_steps": args.n_action_steps, "policy_type": policy.kind, "policy_seeded": True, "training": training}
     path = record_run(args.run_id, "eval", config, args.data, asdict(result))
     print(json.dumps(asdict(result), indent=2))
     print(f"recorded {path}")
