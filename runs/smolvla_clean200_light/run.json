@@ -1,0 +1,43 @@
+{
+  "run_id": "smolvla_clean200_light",
+  "kind": "eval",
+  "config": {
+    "checkpoint": "outputs/smolvla_clean200/checkpoints/last/pretrained_model",
+    "n": 100,
+    "seed": 100000,
+    "cube_range": 1.0,
+    "n_action_steps": null,
+    "policy_type": "smolvla",
+    "policy_seeded": true,
+    "inference": {
+      "n_action_steps": 50,
+      "num_steps": 1,
+      "chunk_size": 50
+    },
+    "purpose": "final",
+    "training": {
+      "steps": 30000,
+      "batch_size": 8,
+      "seed": 1000,
+      "checkpoint_step": 30000
+    }
+  },
+  "dataset": "clean_v1",
+  "dataset_episodes": 200,
+  "dataset_fingerprint": "fecfb7ef87efc79d",
+  "git_commit": "21f13eaf29178fbe3dc7f94784367eb5860081d0",
+  "result": {
+    "successes": 41,
+    "n": 100,
+    "rate": 0.41,
+    "ci_low": 0.31867157095664655,
+    "ci_high": 0.5079874943890338,
+    "timing": {
+      "chunks": 359,
+      "chunk_ms_median": 192.06987495999783,
+      "chunk_ms_p90": 195.78351718373597,
+      "ms_per_control_step": 3.8413974991999567
+    }
+  },
+  "created_at": "2026-12-17T13:47:35+00:00"
+}
