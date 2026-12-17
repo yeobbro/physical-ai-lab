@@ -46,3 +46,40 @@ def test_table_lists_recorded_runs(tmp_path):
 
 def test_table_with_no_runs_says_so(tmp_path):
     assert "no runs" in render_table(tmp_path / "runs")
+
+
+def _timed_run(tmp_path, run_id, purpose, num_steps, ms):
+    record_run(
+        run_id, "eval",
+        {"policy_type": "smolvla", "purpose": purpose, "seed": 0,
+         "inference": {"n_action_steps": 50, "num_steps": num_steps, "chunk_size": 50}},
+        make_dataset(tmp_path / f"d_{run_id}"),
+        {"successes": 40, "n": 100, "rate": 0.4, "ci_low": 0.31, "ci_high": 0.5,
+         "timing": {"chunks": 400, "chunk_ms_median": ms, "chunk_ms_p90": ms, "ms_per_control_step": ms / 50}},
+        runs_dir=tmp_path / "runs",
+    )
+
+
+def test_speed_table_shows_settings_time_and_success(tmp_path):
+    from minivla.runs import render_speed_table
+
+    _timed_run(tmp_path, "light", "final", 2, 200.0)
+    row = [l for l in render_speed_table(tmp_path / "runs").splitlines() if l.startswith("| light")][0]
+    assert "smolvla" in row and "확정" in row and "| 2 |" in row and "200" in row and "4.0" in row and "40/100" in row
+
+
+def test_speed_table_puts_final_rows_first_and_labels_selection_rows(tmp_path):
+    from minivla.runs import render_speed_table
+
+    _timed_run(tmp_path, "a_sel", "select", 5, 250.0)
+    _timed_run(tmp_path, "b_final", "final", 10, 350.0)
+    lines = render_speed_table(tmp_path / "runs").splitlines()
+    assert lines[2].startswith("| b_final") and "선택용" in lines[3]
+
+
+def test_speed_table_skips_records_without_timing(tmp_path):
+    from minivla.runs import render_speed_table
+
+    record_run("old", "eval", {}, make_dataset(tmp_path / "d"),
+               {"successes": 1, "n": 2, "rate": 0.5, "ci_low": 0.1, "ci_high": 0.9}, runs_dir=tmp_path / "runs")
+    assert render_speed_table(tmp_path / "runs") == "(no timed runs recorded yet)"

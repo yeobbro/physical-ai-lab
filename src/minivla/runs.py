@@ -1,6 +1,7 @@
 """Keep a record of every experiment, and build the results table from those records.
 
     python -m minivla.runs table
+    python -m minivla.runs speed
 """
 from __future__ import annotations
 
@@ -75,8 +76,34 @@ def render_table(runs_dir: Path = RUNS_DIR) -> str:
     return "\n".join(lines)
 
 
+def render_speed_table(runs_dir: Path = RUNS_DIR) -> str:
+    """Inference settings, time per action chunk and success, for the runs that were timed.
+
+    Reported ("확정") rows come first; rows measured on the selection seeds are marked "선택용".
+    """
+    records = [json.loads(p.read_text()) for p in sorted(Path(runs_dir).glob("*/run.json"))]
+    records = [r for r in records if (r["result"].get("timing") or {}).get("chunk_ms_median") is not None and "inference" in r["config"]]
+    if not records:
+        return "(no timed runs recorded yet)"
+    lines = [
+        "| run | 모델 | 용도 | 잡음 제거 | 실행 길이 | 묶음당 ms | 제어 1스텝당 ms | 성공 | 95% 구간 |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in sorted(records, key=lambda r: (r["config"].get("purpose") != "final", r["created_at"])):
+        res, timing, inference = r["result"], r["result"]["timing"], r["config"]["inference"]
+        denoise = "—" if inference.get("num_steps") is None else inference["num_steps"]
+        lines.append(
+            f"| {r['run_id']} | {r['config'].get('policy_type', '?')} | {'확정' if r['config'].get('purpose') == 'final' else '선택용'} "
+            f"| {denoise} | {inference['n_action_steps']} | {timing['chunk_ms_median']:.0f} | {timing['ms_per_control_step']:.1f} "
+            f"| {res['successes']}/{res['n']} | {res['ci_low']:.1%} – {res['ci_high']:.1%} |"
+        )
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["table"]:
         print(render_table())
+    elif sys.argv[1:] == ["speed"]:
+        print(render_speed_table())
     else:
-        sys.exit("usage: python -m minivla.runs table")
+        sys.exit("usage: python -m minivla.runs table | speed")
