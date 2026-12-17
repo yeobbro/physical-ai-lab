@@ -192,3 +192,81 @@ def test_trained_policy_seed_makes_its_random_draws_repeatable():
     first = torch.rand(3)
     policy.seed(7)
     assert torch.equal(first, torch.rand(3))
+
+
+def test_inference_settings_refuse_denoise_steps_for_act():
+    from minivla.evaluate import check_inference_settings
+
+    with pytest.raises(ValueError, match="num-steps"):
+        check_inference_settings("act", 100, None, 5)
+
+
+@pytest.mark.parametrize("n_action_steps,num_steps", [(0, None), (51, None), (None, 0), (None, -1)])
+def test_inference_settings_refuse_out_of_range_values(n_action_steps, num_steps):
+    from minivla.evaluate import check_inference_settings
+
+    with pytest.raises(ValueError):
+        check_inference_settings("smolvla", 50, n_action_steps, num_steps)
+
+
+def test_inference_settings_accept_valid_values():
+    from minivla.evaluate import check_inference_settings
+
+    check_inference_settings("smolvla", 50, 10, 3)
+    check_inference_settings("act", 100, None, None)
+
+
+class _Slow:
+    def __init__(self):
+        self.calls = 0
+        self.seeded = []
+        self.resets = 0
+
+    def seed(self, value):
+        self.seeded.append(value)
+
+    def reset(self, env):
+        self.resets += 1
+
+    def __call__(self, obs):
+        self.calls += 1
+        return obs
+
+
+def test_timed_records_only_the_calls_that_start_a_new_chunk():
+    from minivla.evaluate import Timed
+
+    timed = Timed(_Slow(), n_action_steps=3)
+    timed.reset(None)
+    for _ in range(7):
+        timed({})
+    assert len(timed.chunk_seconds) == 3  # calls 0, 3, 6
+    timed.reset(None)
+    timed({})
+    assert len(timed.chunk_seconds) == 4  # a new episode starts a new chunk
+
+
+def test_timed_passes_seed_and_reset_through_and_clear_empties_the_list():
+    from minivla.evaluate import Timed
+
+    inner = _Slow()
+    timed = Timed(inner, n_action_steps=2)
+    timed.seed(7)
+    timed.reset(None)
+    timed({})
+    timed.clear()
+    assert inner.seeded == [7] and inner.resets == 1 and timed.chunk_seconds == []
+
+
+def test_timing_summary_reports_median_p90_and_cost_per_control_step():
+    from minivla.evaluate import timing_summary
+
+    s = timing_summary([0.1, 0.2, 0.3, 0.4, 1.0], n_action_steps=50)
+    assert s["chunks"] == 5 and s["chunk_ms_median"] == pytest.approx(300.0)
+    assert s["ms_per_control_step"] == pytest.approx(6.0) and s["chunk_ms_p90"] >= 400.0
+
+
+def test_timing_summary_of_nothing_has_no_numbers():
+    from minivla.evaluate import timing_summary
+
+    assert timing_summary([], 50) == {"chunks": 0, "chunk_ms_median": None, "chunk_ms_p90": None, "ms_per_control_step": None}
