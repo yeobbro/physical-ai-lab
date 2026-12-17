@@ -29,13 +29,27 @@ Same 100 evaluation positions. SmolVLA was fine-tuned on the Mac for 30,000 step
 
 At this budget ACT is ahead at both data sizes (intervals do not overlap). Within each model, 200 vs. 50 demonstrations overlap, so no data-size effect is claimed.
 
+### Faster SmolVLA inference without retraining
+
+Same SmolVLA checkpoint (200 demonstrations), same 100 evaluation positions, only the inference settings changed. The settings were picked by a rule fixed in advance, on separate positions (seeds from 200000). Times are medians on an M1 Pro (MPS).
+
+| model | denoising steps | steps run per chunk | time per chunk | per control step | success | 95% interval |
+|---|---|---|---|---|---|---|
+| SmolVLA (default) | 10 | 50 | 359 ms | 7.2 ms | 51/100 | 41.3% – 60.6% |
+| SmolVLA | 1 | 50 | 192 ms | 3.8 ms | 41/100 | 31.9% – 50.8% |
+| SmolVLA | 1 | 10 | 186 ms | 18.6 ms | 67/100 | 57.3% – 75.4% |
+| ACT | — | 100 | 23 ms | 0.2 ms | 84/100 | 75.6% – 89.9% |
+
+One denoising step instead of ten makes a chunk 1.9x faster; the success intervals overlap, so no difference is claimed (the point estimate is 10 points lower). Re-planning every 10 steps instead of 50 raises success over the 50-step setting at one denoising step (intervals do not overlap) at 2.6x the default compute per control step; against the default its interval overlaps slightly. The first row is the same model and settings as the 44/100 above, re-measured with the model's random draws fixed. The simulator waits for the model, so these success rates do not include the effect of inference delay.
+
 ## Stage notes (Korean)
 
 - `docs/stages/01-generate.md` — environment, scripted expert, defect injection
 - `docs/stages/02-quality.md` — automatic checks and the review web page
 - `docs/stages/03-baseline.md` — ACT baseline and the effect of cleaning
 - `docs/stages/04-vla.md` — SmolVLA fine-tuning and the comparison with ACT
-- `docs/decisions/stage0.md`, `docs/decisions/stage4.md` — environment and training decisions
+- `docs/stages/05-lightweight.md` — faster SmolVLA inference without retraining
+- `docs/decisions/stage0.md`, `docs/decisions/stage4.md`, `docs/decisions/stage5.md` — environment, training and selection decisions
 - `docs/superpowers/specs/` — overall design
 
 ## Reproduce
@@ -97,8 +111,16 @@ Evaluate each the same way, e.g.:
 uv run python -m minivla.evaluate --checkpoint outputs/smolvla_clean200/checkpoints/last/pretrained_model --data data/clean_v1 --n 100 --seed 100000 --run-id smolvla_clean200 --videos 6
 ```
 
-Print the comparison table from `runs/`:
+Stage 5: the same checkpoint with other inference settings (about 6 to 8 minutes each). Seeds from 200000 are for choosing settings, 100000 for the reported numbers:
+
+```bash
+uv run python -m minivla.evaluate --checkpoint outputs/smolvla_clean200/checkpoints/last/pretrained_model --data data/clean_v1 --n 100 --seed 200000 --num-steps 1 --n-action-steps 10 --run-id sel_ns1_na10
+uv run python -m minivla.evaluate --checkpoint outputs/smolvla_clean200/checkpoints/last/pretrained_model --data data/clean_v1 --n 100 --seed 100000 --num-steps 1 --n-action-steps 10 --run-id smolvla_clean200_replan --videos 4
+```
+
+Print the comparison tables from `runs/`:
 
 ```bash
 uv run python -m minivla.runs table
+uv run python -m minivla.runs speed
 ```

@@ -64,6 +64,8 @@ def record_run(run_id: str, kind: str, config: dict, dataset_root: Path, result:
 def render_table(runs_dir: Path = RUNS_DIR) -> str:
     records = [json.loads(p.read_text()) for p in sorted(Path(runs_dir).glob("*/run.json"))]
     records = [r for r in records if {"successes", "n", "rate", "ci_low", "ci_high"} <= set(r["result"])]
+    # Runs on the selection seeds only exist to choose settings; they are listed by `speed`.
+    records = [r for r in records if r["config"].get("purpose") != "select"]
     if not records:
         return "(no runs recorded yet)"
     lines = ["| run | 데이터 | 에피소드 수 | 성공 | 성공률 | 95% 구간 |", "|---|---|---|---|---|---|"]

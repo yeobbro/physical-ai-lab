@@ -83,3 +83,10 @@ def test_speed_table_skips_records_without_timing(tmp_path):
     record_run("old", "eval", {}, make_dataset(tmp_path / "d"),
                {"successes": 1, "n": 2, "rate": 0.5, "ci_low": 0.1, "ci_high": 0.9}, runs_dir=tmp_path / "runs")
     assert render_speed_table(tmp_path / "runs") == "(no timed runs recorded yet)"
+
+
+def test_table_leaves_out_runs_made_only_to_choose_settings(tmp_path):
+    _timed_run(tmp_path, "sel_x", "select", 5, 250.0)
+    _timed_run(tmp_path, "reported", "final", 10, 350.0)
+    table = render_table(tmp_path / "runs")
+    assert "reported" in table and "sel_x" not in table
