@@ -2,9 +2,11 @@
 
     python -m minivla.runs table
     python -m minivla.runs speed
+    python -m minivla.runs check act_clean200_timed repro_act_clean200
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import subprocess
@@ -102,10 +104,69 @@ def render_speed_table(runs_dir: Path = RUNS_DIR) -> str:
     return "\n".join(lines)
 
 
-if __name__ == "__main__":
-    if sys.argv[1:] == ["table"]:
+def _load(run_id: str, runs_dir: Path) -> dict:
+    path = Path(runs_dir) / run_id / "run.json"
+    if not path.exists():
+        raise FileNotFoundError(f"no run {run_id!r} recorded at {path}")
+    return json.loads(path.read_text())
+
+
+def compare_runs(reference_id: str, new_id: str, runs_dir: Path = RUNS_DIR) -> dict:
+    """Does a repeated evaluation agree with the recorded one?
+
+    "same": equal success counts. "within": the new rate lies inside the reference's 95% interval.
+    "different": outside it. "not_comparable": the two were not run with the same settings.
+    """
+    reference, new = _load(reference_id, runs_dir), _load(new_id, runs_dir)
+    a, b = reference["config"], new["config"]
+    reasons = [key for key in ("n", "seed", "cube_range", "policy_type") if a.get(key) != b.get(key)]
+    if "inference" in a or "inference" in b:
+        if a.get("inference") != b.get("inference"):
+            reasons.append("inference")
+    elif a.get("n_action_steps") != b.get("n_action_steps"):
+        reasons.append("n_action_steps")
+    ref, res = reference["result"], new["result"]
+    if reasons:
+        verdict = "not_comparable"
+    elif res["successes"] == ref["successes"]:
+        verdict = "same"
+    elif ref["ci_low"] <= res["rate"] <= ref["ci_high"]:
+        verdict = "within"
+    else:
+        verdict = "different"
+    return {
+        "verdict": verdict,
+        "reference": f"{ref['successes']}/{ref['n']}",
+        "new": f"{res['successes']}/{res['n']}",
+        "reasons": reasons,
+        "same_data": reference.get("dataset_fingerprint") == new.get("dataset_fingerprint"),
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("table", help="success rates of the reported runs")
+    commands.add_parser("speed", help="inference settings and time per chunk of the timed runs")
+    check = commands.add_parser("check", help="does a repeated evaluation agree with the recorded one?")
+    check.add_argument("reference")
+    check.add_argument("new")
+    args = parser.parse_args(argv)
+    if args.command == "table":
         print(render_table())
-    elif sys.argv[1:] == ["speed"]:
+    elif args.command == "speed":
         print(render_speed_table())
     else:
-        sys.exit("usage: python -m minivla.runs table | speed")
+        try:
+            outcome = compare_runs(args.reference, args.new)
+        except FileNotFoundError as error:
+            parser.error(str(error))
+        because = f" (differs in: {', '.join(outcome['reasons'])})" if outcome["reasons"] else ""
+        data = "same data" if outcome["same_data"] else "data fingerprints differ"
+        print(f"{outcome['verdict']}: {args.reference} {outcome['reference']} vs {args.new} {outcome['new']}{because}; {data}")
+        if outcome["verdict"] not in ("same", "within"):
+            sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -297,3 +297,29 @@ def test_cli_records_settings_purpose_and_timing_of_the_counted_episodes_only(tm
     assert record["config"]["inference"] == _FakeLoaded.inference
     assert record["result"]["n"] == 2
     assert record["result"]["timing"]["chunks"] == 4  # 2 episodes x 2 chunks; the video episode is not counted
+
+
+def _copy_of(data, to):
+    import shutil
+
+    shutil.copytree(data, to)
+    return to
+
+
+def test_preflight_accepts_an_identical_copy_of_the_training_data(tmp_path):
+    from minivla.evaluate import preflight
+
+    original = _fake_dataset(tmp_path / "d", "clean_v1")
+    copy = _copy_of(original, tmp_path / "e" / "clean_v1")
+    training = preflight(_fake_checkpoint(tmp_path, original), copy, "r", runs_dir=tmp_path / "runs")
+    assert training["steps"] == 50000
+
+
+def test_preflight_still_rejects_same_named_data_with_other_contents(tmp_path):
+    from minivla.evaluate import preflight
+
+    original = _fake_dataset(tmp_path / "d", "clean_v1")
+    copy = _copy_of(original, tmp_path / "e" / "clean_v1")
+    (copy / "meta" / "info.json").write_text('{"total_episodes": 4}')
+    with pytest.raises(ValueError, match="trained on"):
+        preflight(_fake_checkpoint(tmp_path, original), copy, "r", runs_dir=tmp_path / "runs")

@@ -253,10 +253,18 @@ def preflight(checkpoint: Path, data: Path, run_id: str, runs_dir: Path | None =
     trained = json.loads(train_config.read_text())
     trained_on = (trained.get("dataset") or {}).get("root")
     # A checkpoint trained on another machine (Colab) names a path that is not here;
-    # then only the dataset's folder name can be compared.
-    same = Path(trained_on).resolve() == Path(data).resolve() if trained_on and Path(trained_on).exists() else (
-        not trained_on or Path(trained_on).name == Path(data).resolve().name
-    )
+    # then only the dataset's folder name can be compared. If the path is here but is
+    # another folder (a second clone on the same machine), the contents must be identical.
+    if not trained_on:
+        same = True
+    elif not Path(trained_on).exists():
+        same = Path(trained_on).name == Path(data).resolve().name
+    elif Path(trained_on).resolve() == Path(data).resolve():
+        same = True
+    else:
+        from minivla.runs import dataset_fingerprint
+
+        same = Path(trained_on).name == Path(data).resolve().name and dataset_fingerprint(trained_on) == dataset_fingerprint(data)
     if not same:
         raise ValueError(f"the checkpoint was trained on {trained_on}, not {data}")
     settings = {key: trained.get(key) for key in ("steps", "batch_size", "seed")}

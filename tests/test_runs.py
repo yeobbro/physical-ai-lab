@@ -90,3 +90,74 @@ def test_table_leaves_out_runs_made_only_to_choose_settings(tmp_path):
     _timed_run(tmp_path, "reported", "final", 10, 350.0)
     table = render_table(tmp_path / "runs")
     assert "reported" in table and "sel_x" not in table
+
+
+def _eval_run(tmp_path, run_id, successes, seed=100000, num_steps=1, data_text="a"):
+    from minivla.evaluate import wilson_interval
+
+    low, high = wilson_interval(successes, 100)
+    record_run(
+        run_id, "eval",
+        {"n": 100, "seed": seed, "cube_range": 1.0, "policy_type": "smolvla", "n_action_steps": 10,
+         "inference": {"n_action_steps": 10, "num_steps": num_steps, "chunk_size": 50}},
+        make_dataset(tmp_path / f"d_{run_id}", data_text),
+        {"successes": successes, "n": 100, "rate": successes / 100, "ci_low": low, "ci_high": high},
+        runs_dir=tmp_path / "runs",
+    )
+
+
+def test_compare_runs_same_count_is_same(tmp_path):
+    from minivla.runs import compare_runs
+
+    _eval_run(tmp_path, "ref", 67)
+    _eval_run(tmp_path, "new", 67)
+    outcome = compare_runs("ref", "new", tmp_path / "runs")
+    assert outcome["verdict"] == "same" and outcome["same_data"] is True
+    assert outcome["reference"] == "67/100" and outcome["new"] == "67/100" and outcome["reasons"] == []
+
+
+def test_compare_runs_inside_the_reference_interval_is_within(tmp_path):
+    from minivla.runs import compare_runs
+
+    _eval_run(tmp_path, "ref", 67)
+    _eval_run(tmp_path, "new", 60, data_text="other bytes")
+    outcome = compare_runs("ref", "new", tmp_path / "runs")
+    assert outcome["verdict"] == "within" and outcome["same_data"] is False
+
+
+def test_compare_runs_outside_the_reference_interval_is_different(tmp_path):
+    from minivla.runs import compare_runs
+
+    _eval_run(tmp_path, "ref", 67)
+    _eval_run(tmp_path, "new", 50)
+    assert compare_runs("ref", "new", tmp_path / "runs")["verdict"] == "different"
+
+
+def test_compare_runs_with_other_settings_is_not_comparable(tmp_path):
+    from minivla.runs import compare_runs
+
+    _eval_run(tmp_path, "ref", 67)
+    _eval_run(tmp_path, "other_denoise", 67, num_steps=10)
+    _eval_run(tmp_path, "other_seed", 67, seed=200000)
+    outcome = compare_runs("ref", "other_denoise", tmp_path / "runs")
+    assert outcome["verdict"] == "not_comparable" and "inference" in outcome["reasons"]
+    outcome = compare_runs("ref", "other_seed", tmp_path / "runs")
+    assert outcome["verdict"] == "not_comparable" and "seed" in outcome["reasons"]
+
+
+def test_check_cli_exit_codes(tmp_path, monkeypatch, capsys):
+    from minivla.runs import main
+
+    _eval_run(tmp_path, "ref", 67)
+    _eval_run(tmp_path, "again", 67)
+    _eval_run(tmp_path, "far", 50)
+    monkeypatch.chdir(tmp_path)
+    main(["check", "ref", "again"])
+    printed = capsys.readouterr().out
+    assert "same" in printed and "67/100" in printed
+    with pytest.raises(SystemExit) as stop:
+        main(["check", "ref", "far"])
+    assert stop.value.code == 1
+    with pytest.raises(SystemExit) as stop:
+        main(["check", "ref", "missing"])
+    assert stop.value.code == 2
