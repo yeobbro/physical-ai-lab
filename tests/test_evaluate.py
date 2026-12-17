@@ -270,3 +270,30 @@ def test_timing_summary_of_nothing_has_no_numbers():
     from minivla.evaluate import timing_summary
 
     assert timing_summary([], 50) == {"chunks": 0, "chunk_ms_median": None, "chunk_ms_p90": None, "ms_per_control_step": None}
+
+
+class _FakeLoaded:
+    kind = "smolvla"
+    inference = {"n_action_steps": 10, "num_steps": 1, "chunk_size": 50}
+
+    def __call__(self, obs):
+        return HOME.astype(np.float32)
+
+
+@pytest.mark.parametrize("seed,purpose", [(100000, "final"), (200000, "select")])
+def test_cli_records_settings_purpose_and_timing_of_the_counted_episodes_only(tmp_path, monkeypatch, seed, purpose):
+    import json
+
+    import minivla.evaluate as ev
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(ev, "MAX_STEPS", 20)
+    monkeypatch.setattr(ev, "load_policy", lambda checkpoint, n_action_steps, num_steps: _FakeLoaded())
+    data = _fake_dataset(tmp_path, "d")
+    (tmp_path / "ckpt").mkdir()
+    ev.main(["--checkpoint", str(tmp_path / "ckpt"), "--data", str(data), "--n", "2", "--seed", str(seed), "--run-id", "r", "--videos", "1"])
+    record = json.loads((tmp_path / "runs" / "r" / "run.json").read_text())
+    assert record["config"]["purpose"] == purpose
+    assert record["config"]["inference"] == _FakeLoaded.inference
+    assert record["result"]["n"] == 2
+    assert record["result"]["timing"]["chunks"] == 4  # 2 episodes x 2 chunks; the video episode is not counted
