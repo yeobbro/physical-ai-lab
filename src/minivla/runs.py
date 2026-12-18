@@ -112,10 +112,12 @@ _INTERVAL = re.compile(r"(\d+\.\d)\s*%?\s*[–\-~]\s*(\d+\.\d)\s*%")
 def unrecorded_claims(text: str, runs_dir: Path = RUNS_DIR) -> list[str]:
     """Success counts ("67/100") in a document that no recorded run backs up.
 
-    Every count must be some record's count, and an interval ("57.3% – 75.4%") on the
+    Every count must be the count of some reported run (not of one made to choose settings), and an interval ("57.3% – 75.4%") on the
     same line must be the recorded interval of one of the counts on that line.
     """
-    records = [json.loads(p.read_text())["result"] for p in sorted(Path(runs_dir).glob("*/run.json"))]
+    loaded = [json.loads(p.read_text()) for p in sorted(Path(runs_dir).glob("*/run.json"))]
+    # Runs on the selection seeds only chose settings; their counts are not results to report.
+    records = [r["result"] for r in loaded if r["config"].get("purpose") != "select"]
     recorded = {
         (r["successes"], f"{r['ci_low'] * 100:.1f}", f"{r['ci_high'] * 100:.1f}")
         for r in records if r.get("n") == 100 and "ci_low" in r
@@ -145,16 +147,24 @@ def compare_runs(reference_id: str, new_id: str, runs_dir: Path = RUNS_DIR) -> d
     """Does a repeated evaluation agree with the recorded one?
 
     "same": equal success counts. "within": the new rate lies inside the reference's 95% interval.
-    "different": outside it. "not_comparable": the two were not run with the same settings.
+    "different": outside it. "not_comparable": the two were not run with the same settings,
+    the same checkpoint and training, and data with the same fingerprint.
     """
     reference, new = _load(reference_id, runs_dir), _load(new_id, runs_dir)
     a, b = reference["config"], new["config"]
-    reasons = [key for key in ("n", "seed", "cube_range", "policy_type") if a.get(key) != b.get(key)]
+    reasons = [key for key in ("n", "seed", "cube_range", "policy_type", "checkpoint") if a.get(key) != b.get(key)]
     if "inference" in a or "inference" in b:
         if a.get("inference") != b.get("inference"):
             reasons.append("inference")
     elif a.get("n_action_steps") != b.get("n_action_steps"):
         reasons.append("n_action_steps")
+    # Not checkpoint_step: a copied checkpoint without its training_state folder cannot report it.
+    trained = lambda config: {k: v for k, v in (config.get("training") or {}).items() if k != "checkpoint_step"}
+    if trained(a) != trained(b):
+        reasons.append("training")
+    same_data = reference.get("dataset_fingerprint") is not None and reference.get("dataset_fingerprint") == new.get("dataset_fingerprint")
+    if not same_data:
+        reasons.append("dataset_fingerprint")
     ref, res = reference["result"], new["result"]
     if reasons:
         verdict = "not_comparable"
@@ -169,7 +179,7 @@ def compare_runs(reference_id: str, new_id: str, runs_dir: Path = RUNS_DIR) -> d
         "reference": f"{ref['successes']}/{ref['n']}",
         "new": f"{res['successes']}/{res['n']}",
         "reasons": reasons,
-        "same_data": reference.get("dataset_fingerprint") == new.get("dataset_fingerprint"),
+        "same_data": same_data,
     }
 
 

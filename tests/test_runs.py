@@ -92,13 +92,15 @@ def test_table_leaves_out_runs_made_only_to_choose_settings(tmp_path):
     assert "reported" in table and "sel_x" not in table
 
 
-def _eval_run(tmp_path, run_id, successes, seed=100000, num_steps=1, data_text="a"):
+def _eval_run(tmp_path, run_id, successes, seed=100000, num_steps=1, data_text="a", checkpoint="outputs/m/pretrained_model", steps=30000, purpose="final"):
     from minivla.evaluate import wilson_interval
 
     low, high = wilson_interval(successes, 100)
     record_run(
         run_id, "eval",
         {"n": 100, "seed": seed, "cube_range": 1.0, "policy_type": "smolvla", "n_action_steps": 10,
+         "checkpoint": checkpoint, "purpose": purpose,
+         "training": {"steps": steps, "batch_size": 8, "seed": 1000, "checkpoint_step": None},
          "inference": {"n_action_steps": 10, "num_steps": num_steps, "chunk_size": 50}},
         make_dataset(tmp_path / f"d_{run_id}", data_text),
         {"successes": successes, "n": 100, "rate": successes / 100, "ci_low": low, "ci_high": high},
@@ -120,9 +122,36 @@ def test_compare_runs_inside_the_reference_interval_is_within(tmp_path):
     from minivla.runs import compare_runs
 
     _eval_run(tmp_path, "ref", 67)
-    _eval_run(tmp_path, "new", 60, data_text="other bytes")
-    outcome = compare_runs("ref", "new", tmp_path / "runs")
-    assert outcome["verdict"] == "within" and outcome["same_data"] is False
+    _eval_run(tmp_path, "new", 60)
+    assert compare_runs("ref", "new", tmp_path / "runs")["verdict"] == "within"
+
+
+def test_compare_runs_of_another_model_or_other_data_is_not_comparable(tmp_path):
+    from minivla.runs import compare_runs
+
+    _eval_run(tmp_path, "ref", 67)
+    _eval_run(tmp_path, "other_checkpoint", 67, checkpoint="outputs/other/pretrained_model")
+    _eval_run(tmp_path, "other_training", 67, steps=50000)
+    _eval_run(tmp_path, "other_data", 67, data_text="other bytes")
+    for run_id, reason in [("other_checkpoint", "checkpoint"), ("other_training", "training"), ("other_data", "dataset_fingerprint")]:
+        outcome = compare_runs("ref", run_id, tmp_path / "runs")
+        assert outcome["verdict"] == "not_comparable" and reason in outcome["reasons"]
+    assert compare_runs("ref", "other_data", tmp_path / "runs")["same_data"] is False
+
+
+def test_compare_runs_does_not_mind_which_save_step_the_copy_could_read(tmp_path):
+    """A copied checkpoint without its training_state folder records checkpoint_step None."""
+    import json as _json
+
+    from minivla.runs import compare_runs
+
+    _eval_run(tmp_path, "ref", 67)
+    _eval_run(tmp_path, "new", 67)
+    path = tmp_path / "runs" / "ref" / "run.json"
+    record = _json.loads(path.read_text())
+    record["config"]["training"]["checkpoint_step"] = 30000
+    path.write_text(_json.dumps(record))
+    assert compare_runs("ref", "new", tmp_path / "runs")["verdict"] == "same"
 
 
 def test_compare_runs_outside_the_reference_interval_is_different(tmp_path):
@@ -194,3 +223,10 @@ def test_unrecorded_claims_ignores_fractions_that_are_not_out_of_100(tmp_path):
     from minivla.runs import unrecorded_claims
 
     assert unrecorded_claims("불량 30/30 검출, 오검출 0/70", _two_results(tmp_path)) == []
+
+
+def test_unrecorded_claims_does_not_accept_counts_from_runs_made_only_to_choose_settings(tmp_path):
+    from minivla.runs import unrecorded_claims
+
+    _eval_run(tmp_path, "sel", 79, seed=200000, purpose="select")
+    assert len(unrecorded_claims("최종 79/100", _two_results(tmp_path))) == 1

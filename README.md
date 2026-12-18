@@ -146,7 +146,7 @@ uv run python -m minivla.runs table
 uv run python -m minivla.runs speed
 ```
 
-Check a repeated evaluation against the recorded one (exit code 0 if the count is the same or inside the recorded interval). `docs/reproduce.md` has the full check from a fresh clone:
+Check a repeated evaluation against the recorded one (exit code 0 if the count is the same or inside the recorded interval; it fails if the settings, checkpoint, training or data fingerprint differ). `docs/reproduce.md` has the full check from a fresh clone:
 
 ```bash
 uv run python -m minivla.runs check act_clean200_timed repro_act_clean200

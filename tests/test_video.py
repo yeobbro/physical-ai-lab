@@ -30,11 +30,11 @@ def test_card_has_the_right_size_and_length():
 
 @needs_font
 def test_panel_shorter_clip_holds_its_last_frame():
-    short = solid(255, 10)
+    short = solid(0, 9) + solid(255, 1)  # ends on white; looping on its own would show black at frame 20
     long = solid(0, 29) + solid((255, 0, 0), 1)
     frames = panel([short, long], ["짧은 쪽", "긴 쪽"], "", 1.0)
-    left_centre = frames[20][HEIGHT // 2 - 60, WIDTH // 4]
-    assert tuple(left_centre) == (255, 255, 255)
+    assert tuple(frames[5][HEIGHT // 2 - 60, WIDTH // 4]) == (0, 0, 0)
+    assert tuple(frames[20][HEIGHT // 2 - 60, WIDTH // 4]) == (255, 255, 255)
 
 
 @needs_font
@@ -97,3 +97,42 @@ def test_demo_storyboard_claims_are_recorded_and_length_is_in_range():
     words = "\n".join(text for s in scenes for text in [s.get("caption", ""), *s.get("lines", []), *s.get("labels", [])])
     assert unrecorded_claims(words, REPO / "runs") == []
     assert 120 <= storyboard_seconds(scenes) <= 180
+
+
+def _board(tmp_path, scenes):
+    board = tmp_path / "board.yaml"
+    board.write_text(yaml.safe_dump({"scenes": scenes}, allow_unicode=True))
+    return board
+
+
+def _dataset_with(tmp_path, episodes):
+    (tmp_path / "data" / "meta").mkdir(parents=True)
+    (tmp_path / "data" / "meta" / "info.json").write_text('{"total_episodes": %d}' % episodes)
+    return str(tmp_path / "data")
+
+
+def test_load_storyboard_rejects_an_episode_the_dataset_does_not_have(tmp_path):
+    scene = {"kind": "episodes", "seconds": 1, "data": _dataset_with(tmp_path, 3), "episodes": [0, 999], "labels": ["a", "b"], "caption": ""}
+    with pytest.raises(ValueError, match="999"):
+        load_storyboard(_board(tmp_path, [scene]))
+
+
+def test_load_storyboard_rejects_labels_that_do_not_match_the_clips(tmp_path):
+    scene = {"kind": "episodes", "seconds": 1, "data": _dataset_with(tmp_path, 3), "episodes": [0, 1], "labels": ["only one"], "caption": ""}
+    with pytest.raises(ValueError, match="label"):
+        load_storyboard(_board(tmp_path, [scene]))
+
+
+def test_load_storyboard_rejects_more_than_four_clips(tmp_path):
+    scene = {"kind": "episodes", "seconds": 1, "data": _dataset_with(tmp_path, 9), "episodes": [0, 1, 2, 3, 4], "labels": list("abcde"), "caption": ""}
+    with pytest.raises(ValueError, match="1 to 4"):
+        load_storyboard(_board(tmp_path, [scene]))
+
+
+@needs_font
+def test_build_that_fails_part_way_leaves_no_video_behind(tmp_path):
+    out = tmp_path / "out.mp4"
+    scenes = [{"kind": "card", "seconds": 1, "lines": ["a"]}, {"kind": "clips", "seconds": 1, "sources": [str(tmp_path / "gone.mp4")], "labels": ["a"], "caption": ""}]
+    with pytest.raises(Exception):
+        build(scenes, out)
+    assert list(tmp_path.iterdir()) == []

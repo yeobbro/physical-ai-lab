@@ -15,6 +15,7 @@ No sound. Text is drawn with Pillow because not every ffmpeg build can draw text
 from __future__ import annotations
 
 import argparse
+import json
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -156,18 +157,28 @@ def load_storyboard(path: Path) -> list[dict]:
     """Read the scenes and make sure everything they point at exists, before any frame is written."""
     scenes = yaml.safe_load(Path(path).read_text())["scenes"]
     missing = []
-    for scene in scenes:
+    for number, scene in enumerate(scenes, start=1):
         kind = scene.get("kind")
+        if kind == "card":
+            continue
         if kind == "clips":
-            needed = [Path(p) for p in scene["sources"]]
+            needed, count = [Path(p) for p in scene["sources"]], len(scene["sources"])
         elif kind == "image":
-            needed = [Path(scene["source"])]
+            needed, count = [Path(scene["source"])], 1
         elif kind == "episodes":
-            needed = [Path(scene["data"]) / "meta" / "info.json"]
-        elif kind == "card":
-            needed = []
+            info = Path(scene["data"]) / "meta" / "info.json"
+            needed, count = [info], len(scene["episodes"])
+            if info.exists():
+                total = json.loads(info.read_text())["total_episodes"]
+                absent = [e for e in scene["episodes"] if not 0 <= e < total]
+                if absent:
+                    raise ValueError(f"scene {number}: {scene['data']} has episodes 0 to {total - 1}, not {absent}")
         else:
-            raise ValueError(f"unknown scene kind {kind!r}")
+            raise ValueError(f"scene {number}: unknown scene kind {kind!r}")
+        if not 1 <= count <= 4:
+            raise ValueError(f"scene {number}: a scene shows 1 to 4 clips, not {count}")
+        if scene.get("labels") and len(scene["labels"]) != count:
+            raise ValueError(f"scene {number}: {len(scene['labels'])} labels for {count} clips")
         missing += [str(p) for p in needed if not p.exists()]
     if missing:
         raise FileNotFoundError("the storyboard points at files that are not here: " + ", ".join(missing))
@@ -199,11 +210,17 @@ def build(storyboard: list[dict], out: Path, font: str = DEFAULT_FONT) -> float:
     _font(font, 30)
     out.parent.mkdir(parents=True, exist_ok=True)
     count = 0
-    with imageio.get_writer(out, fps=FPS, quality=8, macro_block_size=1) as writer:
-        for scene in storyboard:
-            for frame in _scene_frames(scene, font):
-                writer.append_data(frame)
-                count += 1
+    partial = out.with_name(out.stem + ".partial" + out.suffix)  # only a finished video gets the real name
+    try:
+        with imageio.get_writer(partial, fps=FPS, quality=8, macro_block_size=1) as writer:
+            for scene in storyboard:
+                for frame in _scene_frames(scene, font):
+                    writer.append_data(frame)
+                    count += 1
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
+    partial.rename(out)
     return count / FPS
 
 

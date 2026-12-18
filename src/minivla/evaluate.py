@@ -267,6 +267,17 @@ def preflight(checkpoint: Path, data: Path, run_id: str, runs_dir: Path | None =
         same = Path(trained_on).name == Path(data).resolve().name and dataset_fingerprint(trained_on) == dataset_fingerprint(data)
     if not same:
         raise ValueError(f"the checkpoint was trained on {trained_on}, not {data}")
+    # The checkpoint only remembers a path (usually a relative one), so in another clone the
+    # path says nothing about the contents. Earlier records of this checkpoint do.
+    from minivla.runs import dataset_fingerprint as fingerprint
+
+    seen = set()
+    for other in Path(runs_dir or RUNS_DIR).glob("*/run.json"):
+        earlier = json.loads(other.read_text())
+        if (earlier.get("config") or {}).get("checkpoint") == str(checkpoint) and earlier.get("dataset_fingerprint"):
+            seen.add(earlier["dataset_fingerprint"])
+    if seen and fingerprint(data) not in seen:
+        raise ValueError(f"{data} is not the data that earlier runs of this checkpoint recorded (fingerprint {fingerprint(data)}, earlier runs {', '.join(sorted(seen))})")
     settings = {key: trained.get(key) for key in ("steps", "batch_size", "seed")}
     # "steps" is the planned total; the checkpoint itself may be an earlier save.
     step_file = Path(checkpoint).resolve().parent / "training_state" / "training_step.json"

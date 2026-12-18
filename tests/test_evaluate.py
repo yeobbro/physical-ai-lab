@@ -323,3 +323,17 @@ def test_preflight_still_rejects_same_named_data_with_other_contents(tmp_path):
     (copy / "meta" / "info.json").write_text('{"total_episodes": 4}')
     with pytest.raises(ValueError, match="trained on"):
         preflight(_fake_checkpoint(tmp_path, original), copy, "r", runs_dir=tmp_path / "runs")
+
+
+def test_preflight_rejects_data_that_differs_from_what_earlier_runs_of_the_checkpoint_recorded(tmp_path):
+    """Real checkpoints remember a relative data path, so the path alone proves nothing in another clone."""
+    from minivla.evaluate import preflight
+    from minivla.runs import record_run
+
+    data = _fake_dataset(tmp_path, "clean_v1")
+    checkpoint = _fake_checkpoint(tmp_path, data)
+    record_run("earlier", "eval", {"checkpoint": str(checkpoint)}, data, {}, runs_dir=tmp_path / "runs")
+    assert preflight(checkpoint, data, "again", runs_dir=tmp_path / "runs")["steps"] == 50000
+    (data / "meta" / "info.json").write_text('{"total_episodes": 4}')
+    with pytest.raises(ValueError, match="earlier runs"):
+        preflight(checkpoint, data, "changed", runs_dir=tmp_path / "runs")
