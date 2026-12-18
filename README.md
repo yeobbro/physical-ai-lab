@@ -1,10 +1,29 @@
 # physical-ai-lab
 
-A small end-to-end robot-learning loop in simulation: generate demonstrations, check their quality, train a policy, evaluate it. Everything runs on a Mac (Apple Silicon); no robot hardware, nothing uploaded. No cloud was used for the results here (a Colab notebook is included but unused).
+A small end-to-end robot-learning loop in simulation: generate demonstrations, check their quality, train a policy, evaluate it, make inference faster. Everything runs on one Mac (M1 Pro, 16 GB); no robot hardware, no cloud, nothing uploaded (a Colab notebook is included but unused).
 
 Task: an SO-101 arm picks up a red cylinder in MuJoCo.
 
-## Result so far
+- **Report (Korean): [`docs/REPORT.md`](docs/REPORT.md)** — the whole project in about ten minutes.
+- **Demo video (145 s)**: not stored in the repository; build it from the recorded evaluation clips with the command under [Reproduce](#reproduce).
+
+## Results
+
+Every number is successes out of 100 evaluation rollouts on object positions never used for training, with a 95% Wilson interval. Overlapping intervals are reported as "no difference".
+
+| what is compared | condition | success | 95% interval |
+|---|---|---|---|
+| data cleaning (ACT) | 200 demonstrations, 30% defective | 10/100 | 5.5% – 17.4% |
+| | the same set filtered by the quality checker (140) | 88/100 | 80.2% – 93.0% |
+| | 200 clean demonstrations | 84/100 | 75.6% – 89.9% |
+| model (200 clean demonstrations) | ACT | 84/100 | 75.6% – 89.9% |
+| | SmolVLA, default inference | 51/100 | 41.3% – 60.6% |
+| faster SmolVLA inference, no retraining | 1 denoising step | 41/100 | 31.9% – 50.8% |
+| | 1 denoising step, re-plan every 10 steps | 67/100 | 57.3% – 75.4% |
+
+Written for this project: the scripted expert and defect injection (`expert.py`, `generate.py`, `defects.py`), the quality checker and its review page (`quality/`), the evaluation and timing tool (`evaluate.py`), the run records and tables (`runs.py`), the demo video builder (`video.py`). Used as they are: MuJoCo, the SO-101 model, LeRobot's dataset format, training code, ACT and SmolVLA.
+
+### Effect of cleaning the data
 
 Same model (ACT), same training settings, 100 evaluation rollouts each on unseen object positions.
 
@@ -42,14 +61,16 @@ Same SmolVLA checkpoint (200 demonstrations), same 100 evaluation positions, onl
 
 One denoising step instead of ten makes a chunk 1.9x faster; the success intervals overlap, so no difference is claimed (the point estimate is 10 points lower). Re-planning every 10 steps instead of 50 raises success over the 50-step setting at one denoising step (intervals do not overlap) at 2.6x the default compute per control step; against the default its interval overlaps slightly. The first row is the same model and settings as the 44/100 above, re-measured with the model's random draws fixed. The simulator waits for the model, so these success rates do not include the effect of inference delay.
 
-## Stage notes (Korean)
+## Notes (Korean)
 
+- `docs/REPORT.md` — final report
+- `docs/reproduce.md` — the reproduction check from a fresh clone
 - `docs/stages/01-generate.md` — environment, scripted expert, defect injection
 - `docs/stages/02-quality.md` — automatic checks and the review web page
 - `docs/stages/03-baseline.md` — ACT baseline and the effect of cleaning
 - `docs/stages/04-vla.md` — SmolVLA fine-tuning and the comparison with ACT
 - `docs/stages/05-lightweight.md` — faster SmolVLA inference without retraining
-- `docs/decisions/stage0.md`, `docs/decisions/stage4.md`, `docs/decisions/stage5.md` — environment, training and selection decisions
+- `docs/decisions/stage0.md`, `stage4.md`, `stage5.md`, `stage6.md` — environment, training, selection and wrap-up decisions
 - `docs/superpowers/specs/` — overall design
 
 ## Reproduce
@@ -111,7 +132,7 @@ Evaluate each the same way, e.g.:
 uv run python -m minivla.evaluate --checkpoint outputs/smolvla_clean200/checkpoints/last/pretrained_model --data data/clean_v1 --n 100 --seed 100000 --run-id smolvla_clean200 --videos 6
 ```
 
-Stage 5: the same checkpoint with other inference settings (about 6 to 8 minutes each). Seeds from 200000 are for choosing settings, 100000 for the reported numbers:
+Stage 5: the same checkpoint with other inference settings (about 5 to 8 minutes each). Seeds from 200000 are for choosing settings, 100000 for the reported numbers:
 
 ```bash
 uv run python -m minivla.evaluate --checkpoint outputs/smolvla_clean200/checkpoints/last/pretrained_model --data data/clean_v1 --n 100 --seed 200000 --num-steps 1 --n-action-steps 10 --run-id sel_ns1_na10
@@ -124,3 +145,19 @@ Print the comparison tables from `runs/`:
 uv run python -m minivla.runs table
 uv run python -m minivla.runs speed
 ```
+
+Check a repeated evaluation against the recorded one (exit code 0 if the count is the same or inside the recorded interval). `docs/reproduce.md` has the full check from a fresh clone:
+
+```bash
+uv run python -m minivla.runs check act_clean200_timed repro_act_clean200
+```
+
+Build the demo video from the evaluation clips and datasets above (about 20 seconds; needs a font with Korean glyphs, by default the macOS system font, or pass `--font`):
+
+```bash
+uv run python -m minivla.video --storyboard configs/demo_video.yaml --out outputs/demo/mini-vla-loop.mp4
+```
+
+## License
+
+MIT, see `LICENSE`. MuJoCo, LeRobot, the SO-101 model and the SmolVLA weights have their own licenses.
