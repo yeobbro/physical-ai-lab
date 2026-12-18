@@ -1,6 +1,6 @@
 # physical-ai-lab
 
-A small end-to-end robot-learning loop in simulation: generate demonstrations, check their quality, train a policy, evaluate it, make inference faster. Everything runs on one Mac (M1 Pro, 16 GB); no robot hardware, no cloud (a Colab notebook is included but unused). This repository has the code, the run records and the documents; the datasets and trained checkpoints are not uploaded. The datasets can be regenerated with the commands below; the checkpoints need retraining (about 3 h for ACT, 15 h for SmolVLA).
+A small end-to-end robot-learning loop in simulation: generate demonstrations, check their quality, train a policy, evaluate it, make inference faster. Everything runs on one Mac (M1 Pro, 16 GB); no robot hardware, no cloud (a Colab notebook is included but unused). This repository has the code, the run records and the documents; the datasets and the trained checkpoints are files of the [v1.0 release](https://github.com/yeobbro/physical-ai-lab/releases/tag/v1.0).
 
 Task: an SO-101 arm picks up a red cylinder in MuJoCo.
 
@@ -83,6 +83,22 @@ export MUJOCO_GL=glfw
 uv run python scripts/stage0_smoke.py
 uv run pytest
 ```
+
+### Shortest path: download the checkpoints and re-run an evaluation
+
+The release has one zip per trained checkpoint (`checkpoint_<run>.zip`: `act_clean200`, `act_raw`, `act_cleaned`, `act_clean50`, `smolvla_clean200`, `smolvla_clean50`) and per dataset (`data_<name>.zip`), plus `SHA256SUMS.txt`. Each unzips into `outputs/` or `data/` at the repository root. For example, ACT on 200 clean demonstrations (about 300 MB to download, about 3 minutes to evaluate on an M1 Pro):
+
+```bash
+BASE=https://github.com/yeobbro/physical-ai-lab/releases/download/v1.0
+curl -LO $BASE/data_clean_v1.zip && unzip -q data_clean_v1.zip
+curl -LO $BASE/checkpoint_act_clean200.zip && unzip -q checkpoint_act_clean200.zip
+uv run python -m minivla.evaluate --checkpoint outputs/act_clean200/checkpoints/last/pretrained_model --data data/clean_v1 --n 100 --seed 100000 --run-id repro_act_clean200
+uv run python -m minivla.runs check act_clean200_timed repro_act_clean200
+```
+
+The last command prints `same` (84/100 again), `within` (inside the recorded 95% interval; possible on other hardware) or fails. Use the released datasets for this: a regenerated dataset has identical videos and joint values but a different fingerprint (one metadata file lists its keys in another order), and the evaluator refuses data whose fingerprint differs from the recorded runs of that checkpoint.
+
+### Everything from scratch
 
 Generate data (each refuses to overwrite an existing directory):
 
