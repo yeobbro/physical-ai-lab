@@ -1,11 +1,13 @@
 # physical-ai-lab
 
-A small end-to-end robot-learning loop in simulation: generate demonstrations, check their quality, train a policy, evaluate it, make inference faster. Everything runs on one Mac (M1 Pro, 16 GB); no robot hardware, no cloud (a Colab notebook is included but unused). This repository has the code, the run records and the documents; the datasets, trained checkpoints and the demo video are not uploaded. The datasets can be regenerated with the commands below; the checkpoints need retraining (about 3 h for ACT, 15 h for SmolVLA).
+A small end-to-end robot-learning loop in simulation: generate demonstrations, check their quality, train a policy, evaluate it, make inference faster. Everything runs on one Mac (M1 Pro, 16 GB); no robot hardware, no cloud (a Colab notebook is included but unused). This repository has the code, the run records and the documents; the datasets and trained checkpoints are not uploaded. The datasets can be regenerated with the commands below; the checkpoints need retraining (about 3 h for ACT, 15 h for SmolVLA).
 
 Task: an SO-101 arm picks up a red cylinder in MuJoCo.
 
 - **Report (Korean): [`docs/REPORT.md`](docs/REPORT.md)** — the whole project in about ten minutes.
-- **Demo video (145 s)**: not stored in the repository; build it from the recorded evaluation clips with the command under [Reproduce](#reproduce).
+- **Demo video (145 s, Korean captions, no sound)**: preview below; [full-quality mp4](https://github.com/yeobbro/physical-ai-lab/releases/download/v1.0/mini-vla-loop.mp4).
+
+[![Demo video preview](docs/media/demo.gif)](https://github.com/yeobbro/physical-ai-lab/releases/download/v1.0/mini-vla-loop.mp4)
 
 ## Results
 
