@@ -1,0 +1,23 @@
+{
+  "run_id": "act_cleaned",
+  "kind": "eval",
+  "config": {
+    "checkpoint": "outputs/act_cleaned/checkpoints/last/pretrained_model",
+    "n": 100,
+    "seed": 100000,
+    "cube_range": 1.0,
+    "n_action_steps": null
+  },
+  "dataset": "cleaned_v1",
+  "dataset_episodes": 140,
+  "dataset_fingerprint": "3bdf71bebb3a7e75",
+  "git_commit": "7c69b20c3ac0e0d532bffbdfc0c8e04e7b947d54",
+  "result": {
+    "successes": 88,
+    "n": 100,
+    "rate": 0.88,
+    "ci_low": 0.8018773199709163,
+    "ci_high": 0.9300066263473222
+  },
+  "created_at": "2026-12-15T18:59:42+00:00"
+}

@@ -1,0 +1,79 @@
+# Storyboard of the demo video. Build it with:
+#   uv run python -m minivla.video --storyboard configs/demo_video.yaml --out outputs/demo/mini-vla-loop.mp4
+# Every success count written here is checked against runs/ by tests/test_video.py.
+scenes:
+  - kind: card
+    seconds: 7
+    lines:
+      - 작은 VLA 한 바퀴 돌리기
+      - 시뮬레이션에서 데이터 생성 → 품질 점검 → 학습 → 평가 → 경량화
+      - MacBook M1 Pro 한 대, 비용 0원
+
+  - kind: episodes
+    seconds: 14
+    data: data/clean_v1
+    episodes: [0, 1, 2]
+    labels: [전문가 시연 1, 전문가 시연 2, 전문가 시연 3]
+    caption: "작업: SO-101 팔이 빨간 원통을 집어 올린다. 규칙 기반 전문가가 원통 위치를 바꿔 가며 시연 200개를 만든다."
+
+  - kind: episodes
+    seconds: 16
+    data: data/raw_v1
+    episodes: [13, 9, 18, 3]  # the first episode of each defect kind in data/raw_v1/labels.jsonl
+    labels: [작업 실패, 중간에 멈춤, 카메라 프레임 깨짐, 동작 떨림]
+    caption: 일부러 불량 시연을 30% 섞는다. 네 가지 종류의 불량을 스크립트로 만들어 넣었다.
+
+  - kind: image
+    seconds: 14
+    source: docs/stages/img/quality-review.jpg
+    caption: "품질 점검: 저장된 영상과 관절 값만 보고 검사한다. 따로 둔 세트에서 불량 30/30 검출, 잘못 버린 정상 시연 0/70."
+
+  - kind: clips
+    seconds: 20
+    sources:
+      - outputs/act_raw/eval_videos/episode_000_fail.mp4
+      - outputs/act_cleaned/eval_videos/episode_000_success.mp4
+    labels: [불량이 섞인 데이터로 학습, 걸러낸 데이터로 학습]
+    caption: 같은 모델(ACT), 같은 원통 위치, 데이터만 다르다. 불량 섞인 데이터 10/100 → 걸러낸 데이터 88/100.
+
+  - kind: clips
+    seconds: 20
+    sources:
+      - outputs/act_clean200/eval_videos/episode_001_success.mp4
+      - outputs/smolvla_clean200_seeded/eval_videos/episode_001_success.mp4
+    labels: [ACT, SmolVLA]
+    caption: "깨끗한 시연 200개로 학습: ACT 84/100, SmolVLA 51/100. SmolVLA 학습량은 권장의 약 19%(노트북 하룻밤)."
+
+  - kind: clips
+    seconds: 22
+    sources:
+      - outputs/smolvla_clean200_seeded/eval_videos/episode_002_success.mp4
+      - outputs/smolvla_clean200_light/eval_videos/episode_002_success.mp4
+      - outputs/smolvla_clean200_replan/eval_videos/episode_002_success.mp4
+    labels: [잡음 제거 10회 · 50스텝, 잡음 제거 1회 · 50스텝, 잡음 제거 1회 · 10스텝]
+    caption: "다시 학습하지 않고 추론 설정만 바꿨다. 잡음 제거 1회: 묶음당 359ms → 192ms. 10스텝마다 다시 예측: 67/100 (51/100과는 구간이 겹쳐 차이 없음)."
+
+  - kind: card
+    seconds: 14
+    lines:
+      - 결과 요약
+      - "정제: 10/100 → 88/100"
+      - "모델: ACT 84/100, SmolVLA 51/100"
+      - "경량화: 묶음당 추론 1.9배 빠름. 자주 다시 예측하면 67/100"
+      - (51/100과는 구간이 겹쳐 차이 없음, 계산량은 기본의 2.6배)
+      - 성공 횟수는 모두 평가 100회 기준이고, 95% 구간은 보고서에 있다
+
+  - kind: card
+    seconds: 12
+    lines:
+      - 한계
+      - 시뮬레이션 전용, 작업 하나
+      - 추론 지연은 성공률에 반영되지 않음
+      - 학습 씨앗 하나
+
+  - kind: card
+    seconds: 6
+    lines:
+      - 자세한 내용
+      - "보고서: docs/REPORT.md"
+      - "재현 방법: README.md"

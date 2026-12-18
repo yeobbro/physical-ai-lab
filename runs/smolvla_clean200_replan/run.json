@@ -1,0 +1,43 @@
+{
+  "run_id": "smolvla_clean200_replan",
+  "kind": "eval",
+  "config": {
+    "checkpoint": "outputs/smolvla_clean200/checkpoints/last/pretrained_model",
+    "n": 100,
+    "seed": 100000,
+    "cube_range": 1.0,
+    "n_action_steps": 10,
+    "policy_type": "smolvla",
+    "policy_seeded": true,
+    "inference": {
+      "n_action_steps": 10,
+      "num_steps": 1,
+      "chunk_size": 50
+    },
+    "purpose": "final",
+    "training": {
+      "steps": 30000,
+      "batch_size": 8,
+      "seed": 1000,
+      "checkpoint_step": 30000
+    }
+  },
+  "dataset": "clean_v1",
+  "dataset_episodes": 200,
+  "dataset_fingerprint": "fecfb7ef87efc79d",
+  "git_commit": "21f13eaf29178fbe3dc7f94784367eb5860081d0",
+  "result": {
+    "successes": 67,
+    "n": 100,
+    "rate": 0.67,
+    "ci_low": 0.5730516033971139,
+    "ci_high": 0.7543701620610456,
+    "timing": {
+      "chunks": 1509,
+      "chunk_ms_median": 185.87012495845556,
+      "chunk_ms_p90": 190.98948296159506,
+      "ms_per_control_step": 18.587012495845556
+    }
+  },
+  "created_at": "2026-12-17T13:55:57+00:00"
+}

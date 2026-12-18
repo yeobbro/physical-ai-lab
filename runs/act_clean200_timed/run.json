@@ -1,0 +1,43 @@
+{
+  "run_id": "act_clean200_timed",
+  "kind": "eval",
+  "config": {
+    "checkpoint": "outputs/act_clean200/checkpoints/last/pretrained_model",
+    "n": 100,
+    "seed": 100000,
+    "cube_range": 1.0,
+    "n_action_steps": null,
+    "policy_type": "act",
+    "policy_seeded": true,
+    "inference": {
+      "n_action_steps": 100,
+      "num_steps": null,
+      "chunk_size": 100
+    },
+    "purpose": "final",
+    "training": {
+      "steps": 50000,
+      "batch_size": 8,
+      "seed": 1000,
+      "checkpoint_step": 50000
+    }
+  },
+  "dataset": "clean_v1",
+  "dataset_episodes": 200,
+  "dataset_fingerprint": "fecfb7ef87efc79d",
+  "git_commit": "21f13eaf29178fbe3dc7f94784367eb5860081d0",
+  "result": {
+    "successes": 84,
+    "n": 100,
+    "rate": 0.84,
+    "ci_low": 0.7557955544110557,
+    "ci_high": 0.8990479765052628,
+    "timing": {
+      "chunks": 200,
+      "chunk_ms_median": 23.090666509233415,
+      "chunk_ms_p90": 24.602421431336552,
+      "ms_per_control_step": 0.23090666509233415
+    }
+  },
+  "created_at": "2026-12-17T13:59:04+00:00"
+}

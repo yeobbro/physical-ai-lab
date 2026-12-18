@@ -1,0 +1,29 @@
+{
+  "run_id": "smolvla_clean50",
+  "kind": "eval",
+  "config": {
+    "checkpoint": "outputs/smolvla_clean50/checkpoints/last/pretrained_model",
+    "n": 100,
+    "seed": 100000,
+    "cube_range": 1.0,
+    "n_action_steps": null,
+    "policy_type": "smolvla",
+    "training": {
+      "steps": 30000,
+      "batch_size": 8,
+      "seed": 1000
+    }
+  },
+  "dataset": "clean50_v1",
+  "dataset_episodes": 50,
+  "dataset_fingerprint": "972c0695f193e698",
+  "git_commit": "aa6603af4623456038a71d228f3df7b9ba0bbb89",
+  "result": {
+    "successes": 37,
+    "n": 100,
+    "rate": 0.37,
+    "ci_low": 0.28182212569509163,
+    "ci_high": 0.46779652424866885
+  },
+  "created_at": "2026-12-17T09:47:59+00:00"
+}

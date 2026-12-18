@@ -1,0 +1,29 @@
+{
+  "run_id": "act_clean50",
+  "kind": "eval",
+  "config": {
+    "checkpoint": "outputs/act_clean50/checkpoints/last/pretrained_model",
+    "n": 100,
+    "seed": 100000,
+    "cube_range": 1.0,
+    "n_action_steps": null,
+    "policy_type": "act",
+    "training": {
+      "steps": 50000,
+      "batch_size": 8,
+      "seed": 1000
+    }
+  },
+  "dataset": "clean50_v1",
+  "dataset_episodes": 50,
+  "dataset_fingerprint": "972c0695f193e698",
+  "git_commit": "bcaa177013b93a799b0fcb52accd826fcf1252d6",
+  "result": {
+    "successes": 68,
+    "n": 100,
+    "rate": 0.68,
+    "ci_low": 0.5833719774632081,
+    "ci_high": 0.7633098918454312
+  },
+  "created_at": "2026-12-16T03:05:31+00:00"
+}
