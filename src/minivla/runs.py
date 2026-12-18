@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -102,6 +103,35 @@ def render_speed_table(runs_dir: Path = RUNS_DIR) -> str:
             f"| {res['successes']}/{res['n']} | {res['ci_low']:.1%} – {res['ci_high']:.1%} |"
         )
     return "\n".join(lines)
+
+
+_COUNT = re.compile(r"(?<![\d/])(\d+)/100(?!\d)")
+_INTERVAL = re.compile(r"(\d+\.\d)\s*%?\s*[–\-~]\s*(\d+\.\d)\s*%")
+
+
+def unrecorded_claims(text: str, runs_dir: Path = RUNS_DIR) -> list[str]:
+    """Success counts ("67/100") in a document that no recorded run backs up.
+
+    Every count must be some record's count, and an interval ("57.3% – 75.4%") on the
+    same line must be the recorded interval of one of the counts on that line.
+    """
+    records = [json.loads(p.read_text())["result"] for p in sorted(Path(runs_dir).glob("*/run.json"))]
+    recorded = {
+        (r["successes"], f"{r['ci_low'] * 100:.1f}", f"{r['ci_high'] * 100:.1f}")
+        for r in records if r.get("n") == 100 and "ci_low" in r
+    }
+    counts = {k for k, _, _ in recorded}
+    missing = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        on_line = [int(k) for k in _COUNT.findall(line)]
+        for k in on_line:
+            if k not in counts:
+                missing.append(f"{number}: {k}/100 is not a recorded result")
+        for low, high in _INTERVAL.findall(line) if on_line else []:
+            if not any((k, low, high) in recorded for k in on_line):
+                shown = ", ".join(f"{k}/100" for k in on_line)
+                missing.append(f"{number}: {low}–{high}% is not the interval of {shown}")
+    return missing
 
 
 def _load(run_id: str, runs_dir: Path) -> dict:

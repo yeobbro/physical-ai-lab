@@ -161,3 +161,36 @@ def test_check_cli_exit_codes(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit) as stop:
         main(["check", "ref", "missing"])
     assert stop.value.code == 2
+
+
+def _two_results(tmp_path):
+    _eval_run(tmp_path, "replan", 67)
+    _eval_run(tmp_path, "default", 51)
+    return tmp_path / "runs"
+
+
+def test_unrecorded_claims_accepts_counts_and_intervals_that_match_a_record(tmp_path):
+    from minivla.runs import unrecorded_claims
+
+    text = "| 1 | 10 | 67/100 | 57.3% – 75.4% |\n67/100까지 오릅니다 (51/100과는 차이 없음)\n51/100 (41.3~60.6%)"
+    assert unrecorded_claims(text, _two_results(tmp_path)) == []
+
+
+def test_unrecorded_claims_reports_a_count_no_record_has(tmp_path):
+    from minivla.runs import unrecorded_claims
+
+    claims = unrecorded_claims("첫 줄\n성공은 76/100이다", _two_results(tmp_path))
+    assert len(claims) == 1 and claims[0].startswith("2:") and "76/100" in claims[0]
+
+
+def test_unrecorded_claims_reports_an_interval_that_belongs_to_another_count(tmp_path):
+    from minivla.runs import unrecorded_claims
+
+    claims = unrecorded_claims("| 67/100 | 41.3% – 60.6% |", _two_results(tmp_path))
+    assert len(claims) == 1 and "67/100" in claims[0]
+
+
+def test_unrecorded_claims_ignores_fractions_that_are_not_out_of_100(tmp_path):
+    from minivla.runs import unrecorded_claims
+
+    assert unrecorded_claims("불량 30/30 검출, 오검출 0/70", _two_results(tmp_path)) == []
