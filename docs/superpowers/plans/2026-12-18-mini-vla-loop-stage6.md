@@ -103,7 +103,7 @@ def test_preflight_still_rejects_same_named_data_with_other_contents(tmp_path): 
 **Interfaces:**
 - Consumes: Task 1의 `python -m minivla.runs check`, 수정된 `preflight`.
 
-- [ ] **Step 1: 복제** — 새 폴더 `R=/Users/admin/Documents/KREWX/physical-ai-lab-repro` (없어야 한다. 있으면 멈추고 사용자에게 묻는다). `git clone /Users/admin/Documents/KREWX/physical-ai-lab "$R" && cd "$R" && git checkout mini-vla-loop-stage6`
+- [ ] **Step 1: 복제** — 새 폴더 `R=../physical-ai-lab-repro` (없어야 한다. 있으면 멈추고 사용자에게 묻는다). `git clone <이 저장소> "$R" && cd "$R" && git checkout mini-vla-loop-stage6`
 - [ ] **Step 2: README의 첫 블록 그대로 실행** — `uv sync`, `export MUJOCO_GL=glfw`, `uv run python scripts/stage0_smoke.py`, `uv run pytest -q` / Expected: 스모크가 영상 하나를 저장하고, 테스트가 원본 저장소와 같은 개수로 통과. 여기서 README에 없는 준비물이 필요했다면 적어 두었다가 README를 고친다.
 - [ ] **Step 3: 데이터 다시 생성하고 지문 비교** — `uv run python -m minivla.generate --out data/clean_v1 --n 200 --defect-ratio 0 --seed 0`, 이어서 `uv run python -c "from minivla.runs import dataset_fingerprint as f; print(f('data/clean_v1'))"` / Expected: `fecfb7ef87efc79d`와 같으면 "데이터 생성이 바이트 단위로 재현됨"으로 기록. 다르면 실패가 아니다: 어떤 파일이 다른지(영상인지 표 파일인지) 한 줄로 기록하고, 새로 만든 `data/clean_v1`을 `data/clean_v1_regenerated`로 옮긴다.
 - [ ] **Step 4: 학습 결과물 가져오기(내려받기 대신 복사)** — 원본에서 `outputs/act_clean200/checkpoints/last/pretrained_model`과 `outputs/smolvla_clean200/checkpoints/last/pretrained_model`을 같은 상대 경로로 `cp -R` 한다. Step 3에서 지문이 달랐다면 `data/clean_v1`도 원본에서 `cp -R` 한다. 심볼릭 링크는 쓰지 않는다(경로 검사를 그냥 통과해 버려 확인이 되지 않는다).
@@ -257,7 +257,7 @@ def test_demo_storyboard_claims_are_recorded_and_length_is_in_range(): ...
 - [ ] **Step 2: `LICENSE`** — MIT, 저작권자 줄은 `physical-ai-lab contributors`(실명을 넣지 않는다. 사용자가 바꿀 수 있다고 최종 보고에 적는다).
 - [ ] **Step 3: `docs/decisions/stage6.md`(한국어)** — 재현을 "내려받기" 대신 복사로 확인한 이유, 영상 자막을 Pillow로 그린 이유, 영상을 저장소에 넣지 않은 이유, 라이선스 선택, 공개 전에 사용자가 정해야 할 것(아래 절).
 - [ ] **Step 4: 공개 전 점검(읽기만)** — 아래를 실행해 결과를 `stage6.md`에 적는다. 고치는 것은 문서 안의 줄만이고, git 이력은 건드리지 않는다.
-  - `git ls-files | xargs grep -l -i -E "테파|씨메스|@gmail|doyeop" || true` → 회사 이름·이메일이 든 파일 목록(설계 문서에 회사 이름이 있다. 공개 전에 뺄지 사용자가 정한다).
+  - `git ls-files | xargs grep -l -i -E "<회사 이름>|<이메일>" || true` → 회사 이름·이메일이 든 파일 목록(설계 문서에 회사 이름이 있다. 공개 전에 뺄지 사용자가 정한다).
   - `git log --format='%ae' | sort -u | wc -l`과 "커밋 작성자 이메일이 이력에 남아 있다"는 사실(주소 자체는 문서에 적지 않는다).
   - `git ls-files | xargs du -ch | tail -1` → 저장소 크기. 1MB 넘는 추적 파일이 있으면 나열.
 - [ ] **Step 5: 전체 테스트** — Run: `uv run pytest -q` / Expected: 모두 통과(README 숫자 대조 포함)

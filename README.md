@@ -1,6 +1,6 @@
 # physical-ai-lab
 
-A small end-to-end robot-learning loop in simulation: generate demonstrations, check their quality, train a policy, evaluate it, make inference faster. Everything runs on one Mac (M1 Pro, 16 GB); no robot hardware, no cloud, nothing uploaded (a Colab notebook is included but unused).
+A small end-to-end robot-learning loop in simulation: generate demonstrations, check their quality, train a policy, evaluate it, make inference faster. Everything runs on one Mac (M1 Pro, 16 GB); no robot hardware, no cloud (a Colab notebook is included but unused). This repository has the code, the run records and the documents; the datasets, trained checkpoints and the demo video are not uploaded. The datasets can be regenerated with the commands below; the checkpoints need retraining (about 3 h for ACT, 15 h for SmolVLA).
 
 Task: an SO-101 arm picks up a red cylinder in MuJoCo.
 
